@@ -34,6 +34,15 @@ document.addEventListener('DOMContentLoaded', () => {
     customVoiceId: getEl('customVoiceId'),
     checkVoiceIdBtn: getEl('checkVoiceIdBtn'),
     refresh: getEl('refreshVoices'),
+    multiVoiceToggle: getEl('multiVoiceToggle'),
+    multiVoicePanel: getEl('multiVoicePanel'),
+    multiVoiceList: getEl('multiVoiceList'),
+    multiVoiceSummary: getEl('multiVoiceSummary'),
+    multiVoiceSelectAllBtn: getEl('multiVoiceSelectAllBtn'),
+    multiVoiceClearBtn: getEl('multiVoiceClearBtn'),
+    multiVoiceSyncCurBtn: getEl('multiVoiceSyncCurBtn'),
+    autoVoiceSubfolder: getEl('autoVoiceSubfolder'),
+    includeVoiceInName: getEl('includeVoiceInName'),
     model: getEl('modelSelect'),
     refreshModels: getEl('refreshModels'),
     format: getEl('formatSelect'), 
@@ -231,6 +240,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let bulkLoadedTexts = null;
   let activePreview = null;
   let previewRunning = false;
+  let activeBatchVoiceId = '';
+  let activeMultiVoicePrefix = '';
 
   // 全局状态管理
   let state = {
@@ -242,6 +253,10 @@ document.addEventListener('DOMContentLoaded', () => {
     continueFolderSeq: true,
     linkedDirHandle: null,
     folderScanCache: null,
+    multiVoiceEnabled: false,
+    multiVoiceIds: [],
+    autoVoiceSubfolder: true,
+    includeVoiceInName: false,
     voiceList: [],
     quotaListCache: {},
     voiceAccessCache: new Map(),
@@ -547,6 +562,14 @@ document.addEventListener('DOMContentLoaded', () => {
       state.folder = res.save_folder || '';
       state.continueFolderSeq = res.continue_folder_seq !== false;
       if (ui.continueFolderSeq) ui.continueFolderSeq.checked = state.continueFolderSeq;
+      state.multiVoiceEnabled = Boolean(res.multi_voice_enabled);
+      state.multiVoiceIds = Array.isArray(res.multi_voice_ids) ? res.multi_voice_ids.filter(v => typeof v === 'string' && v.trim()) : [];
+      state.autoVoiceSubfolder = res.auto_voice_subfolder !== false;
+      state.includeVoiceInName = Boolean(res.include_voice_in_name);
+      if (ui.multiVoiceToggle) ui.multiVoiceToggle.checked = state.multiVoiceEnabled;
+      if (ui.autoVoiceSubfolder) ui.autoVoiceSubfolder.checked = state.autoVoiceSubfolder;
+      if (ui.includeVoiceInName) ui.includeVoiceInName.checked = state.includeVoiceInName;
+      if (ui.multiVoicePanel) ui.multiVoicePanel.classList.toggle('hidden', !state.multiVoiceEnabled);
       state.keyPage = 0;
       ui.keySearch.value = '';
       chrome.storage.local.remove(['active_key_group', 'pool_scope']);
@@ -643,6 +666,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateStats();
       }
       state.ready = true;
+      renderMultiVoiceControls();
       if (!ui.settingsModal.classList.contains('hidden')) renderKeyList();
       restoreLinkedDirectoryHandle().then(() => refreshFolderSeqHint()).catch(() => refreshFolderSeqHint());
       scanPool();
@@ -729,15 +753,18 @@ document.addEventListener('DOMContentLoaded', () => {
     await refreshFolderSeqHint();
   }
 
-  async function scanCurrentFolderSequence() {
-    const relDir = ElevenApiPool.normalizeRelativeFolder(state.baseFolder, state.folder, false);
-    if (state.linkedDirHandle) {
-      const granted = await ensureDirectoryPermission(state.linkedDirHandle, 'read', false);
+  async function scanCurrentFolderSequence(subFolderOverride = undefined, dirHandleOverride = undefined) {
+    const useNested = typeof subFolderOverride === 'string' && subFolderOverride.includes('/');
+    const targetSub = subFolderOverride !== undefined ? subFolderOverride : state.folder;
+    const relDir = ElevenApiPool.normalizeRelativeFolder(state.baseFolder, targetSub, useNested);
+    const activeHandle = dirHandleOverride !== undefined ? dirHandleOverride : state.linkedDirHandle;
+    if (activeHandle) {
+      const granted = await ensureDirectoryPermission(activeHandle, 'read', false);
       if (!granted) {
-        return { source: 'local_locked', dirName: state.linkedDirHandle.name, maxIndex: 0, usedIndices: new Set(), padWidth: 4, fileCount: 0, nextIndex: 1 };
+        return { source: 'local_locked', dirName: activeHandle.name, maxIndex: 0, usedIndices: new Set(), padWidth: 4, fileCount: 0, nextIndex: 1 };
       }
-      const names = await listDirectoryFilenames(state.linkedDirHandle);
-      return { source: 'local', dirName: state.linkedDirHandle.name, ...ElevenApiPool.scanFolderSequences(names, '', 4) };
+      const names = await listDirectoryFilenames(activeHandle);
+      return { source: 'local', dirName: activeHandle.name, ...ElevenApiPool.scanFolderSequences(names, '', 4) };
     }
     const items = await new Promise(resolve => {
       if (!chrome?.downloads?.search) return resolve([]);
@@ -926,7 +953,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       } catch (_) { /* Fallback cleanly to browser downloads below */ }
     }
-    const relDir = ElevenApiPool.normalizeRelativeFolder(cfg.baseFolder, cfg.folder, false);
+    const relDir = ElevenApiPool.normalizeRelativeFolder(cfg.baseFolder, cfg.folder, Boolean(cfg.nestedFolder));
     const csvPath = `${relDir}/000_文案对照表.csv`;
     const csvContent = buildBatchSheetCsv(records);
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -1394,7 +1421,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const done = count('done');
     const failed = count('failed') + count('uncertain') + count('download_failed');
     const running = count('running') + count('downloading') + count('waiting');
-    ui.batchProgress.textContent = `${state.pauseRequested ? '已暂停 · ' : ''}完成 ${done}/${batchJobs.length} · 失败 ${failed} · 处理中 ${running}`;
+    ui.batchProgress.textContent = `${activeMultiVoicePrefix}${state.pauseRequested ? '已暂停 · ' : ''}完成 ${done}/${batchJobs.length} · 失败 ${failed} · 处理中 ${running}`;
     ui.batchProgressBar.max = batchJobs.length;
     ui.batchProgressBar.value = done + failed;
   }
@@ -1410,7 +1437,7 @@ document.addEventListener('DOMContentLoaded', () => {
     retry.classList.toggle('hidden', !['done', 'uncertain', 'download_failed'].includes(status));
     retry.textContent = status === 'download_failed' ? '重试下载' : '重新生成';
     retry.disabled = state.batchRunning;
-    if (status === 'done' && ui.autoDelete.checked) {
+    if (status === 'done' && ui.autoDelete.checked && !card._suppressAutoDelete) {
       card.remove();
       ElevenAudioStore.remove(card.taskData.id).catch(() => {});
       refreshIndexes();
@@ -1467,9 +1494,17 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       return showError('没有待生成文案。');
     }
-    const voice = selectedVoiceId();
-    const routes = getVoiceRoutes(voice);
-    if (!routes.size) return showError('请选择已汇总的声音，或输入有效 Voice ID。');
+    const voiceTargets = resolveBatchVoiceTargets();
+    if (!voiceTargets.length) {
+      return showError(state.multiVoiceEnabled ? '请先在左侧「多选声音批量生成」中勾选至少 1 个声音。' : '请选择已汇总的声音，或输入有效 Voice ID。');
+    }
+    for (const target of voiceTargets) {
+      if (!getVoiceRoutes(target.id).size) {
+        return showError(voiceTargets.length > 1
+          ? `声音「${target.name}」在当前账号池中没有可用映射，请先汇总声音库或取消勾选该声音。`
+          : '请选择已汇总的声音，或输入有效 Voice ID。');
+      }
+    }
     let activeDirHandle = state.linkedDirHandle || null;
     if (activeDirHandle) {
       const granted = await ensureDirectoryPermission(activeDirHandle, 'readwrite', true);
@@ -1481,186 +1516,257 @@ document.addEventListener('DOMContentLoaded', () => {
     if (textHasBracketAudioTag(allJobTexts) && TAG_UNSUPPORTED_V2_MODELS.has(ui.model.value)) {
       ensureTagCompatibleModel(allJobTexts);
     }
-    const folderScan = await scanCurrentFolderSequence();
-    const onScreenMaxIndex = allJobCards.reduce((maxVal, item) =>
-      !['pending', 'failed'].includes(item.card.dataset.status) && item.card.taskData.index > maxVal ? item.card.taskData.index : maxVal, 0);
-    const padWidth = state.continueFolderSeq && folderScan.padWidth ? folderScan.padWidth : 4;
-    const assignedIndices = ElevenApiPool.assignSequenceIndices(
-      batchJobs.map(job => ({ cardIndex: job.card.taskData.index })),
-      { scan: folderScan, continueSeq: state.continueFolderSeq, onScreenMaxIndex }
-    );
-    batchJobs.forEach((job, idx) => { job.index = assignedIndices[idx]; });
     const rawFormat = ui.format.value;
-    const cfg = { voice, model: ui.model.value, apiFormat: selectedOutputFormat(),
+    const baseCfg = {
+      model: ui.model.value,
+      apiFormat: selectedOutputFormat(),
       fileExt: rawFormat === 'mp3_as_mp4' ? 'mp4' : rawFormat.startsWith('pcm') ? 'wav' : 'mp3',
       voiceSettings: readVoiceSettings(ui.model.value),
       audioEffects: buildAudioEffectsPayload(),
-      folder: state.folder, baseFolder: state.baseFolder, padWidth, dirHandle: activeDirHandle };
+      baseFolder: state.baseFolder,
+      includeVoiceInName: Boolean(state.includeVoiceInName)
+    };
+    const model = state.modelList.find(item => item.model_id === baseCfg.model);
+    const sourceItems = batchJobs.map(job => ({ card: job.card, text: job.text, initialIndex: job.card.taskData.index }));
+    const onScreenBaseMax = allJobCards.reduce((maxVal, item) =>
+      !['pending', 'failed'].includes(item.card.dataset.status) && item.card.taskData.index > maxVal ? item.card.taskData.index : maxVal, 0);
+    const failedCardsInMulti = new Set();
+    const multiProblemAccounts = new Set();
+    let multiProblemCount = 0;
+    const uniqueSheetByCardId = new Map();
+    const useVoiceSubfolder = Boolean(state.multiVoiceEnabled && state.autoVoiceSubfolder);
     state.pauseRequested = false;
-    batchJobs.forEach(job => { job.card.taskData.index = job.index; setTaskStatus(job.card, 'pending', null, '', false); });
-    const batchSpeed = currentSpeechSpeed();
-    const batchSheetRecords = batchJobs.map(job => {
-      const est = ElevenApiPool.estimateDuration(job.text, { speed: batchSpeed });
-      const fullPath = buildDownloadPath(job.text, cfg, job.index);
-      const audioFilename = fullPath.split('/').pop();
-      return {
-        jobId: job.card.taskData.id,
-        index: job.index,
-        indexLabel: ElevenApiPool.formatSequenceNumber(job.index, cfg.padWidth || 4),
-        audioFilename,
-        splitNote: job.card.dataset.splitNote || '原段',
-        chars: Array.from(job.text).length,
-        duration: est.formatted,
-        status: '待生成',
-        text: job.text,
-        downloaded: false
-      };
-    });
-    state.lastBatchSheetRows = batchSheetRecords;
-    try { if (typeof localStorage !== 'undefined') localStorage.setItem('elevenlabs_last_batch_rows', JSON.stringify(batchSheetRecords)); } catch (_) {}
-    saveCards(); updateBatchProgress();
     activePool = null;
     lockBatch(true);
     try {
-      setStatus('使用本地声音映射分配任务');
-      const priorities = getAllocationPriorities();
-      const selectedFamily = allocationSelection();
-      const allowPersonalFallback = Boolean((selectedFamily && selectedFamily.category !== 'premade') || String(voice || '').startsWith('own:')) && state.voicePriority !== 'protect';
-      const buildPoolEntries = () => {
-        const entries = [];
-        for (const item of getPoolKeys()) {
-          let mappedVoiceId = routes.get(item.key);
-          let isFallbackVoice = false;
-          if (!mappedVoiceId && allowPersonalFallback) {
-            const lib = state.voiceLibraries.get(item.key);
-            if (lib && Array.isArray(lib.voices) && lib.voices.length > 0) {
-              const personal = lib.voices.find(v => v && v.voice_id && v.category !== 'premade' && v.is_owner !== false);
-              if (personal) {
-                mappedVoiceId = personal.voice_id;
+      for (let vIdx = 0; vIdx < voiceTargets.length; vIdx++) {
+        if (state.pauseRequested) break;
+        const target = voiceTargets[vIdx];
+        const isLastVoice = vIdx === voiceTargets.length - 1;
+        const voiceDirName = useVoiceSubfolder
+          ? (ElevenApiPool.sanitizeFilenameSegment(target.name, 40) || ElevenApiPool.sanitizeFilenameSegment(target.id, 40) || `Voice_${vIdx + 1}`)
+          : '';
+        const targetSubfolder = useVoiceSubfolder
+          ? (state.folder ? `${state.folder}/${voiceDirName}` : voiceDirName)
+          : state.folder;
+        let targetDirHandle = activeDirHandle;
+        if (activeDirHandle && useVoiceSubfolder) {
+          targetDirHandle = await activeDirHandle.getDirectoryHandle(voiceDirName, { create: true });
+        }
+
+        activeBatchVoiceId = target.id;
+        allocationCache = null;
+        activeMultiVoicePrefix = voiceTargets.length > 1 ? `声音 ${vIdx + 1}/${voiceTargets.length}「${target.name}」 · ` : '';
+
+        if (vIdx > 0) {
+          batchJobs = sourceItems.filter(s => s.card && s.card.isConnected).map(s => {
+            s.card.taskData.index = 0;
+            s.card.taskData.account = '';
+            s.card.taskData.downloadId = null;
+            return { card: s.card, index: 0, text: s.text };
+          });
+          if (!batchJobs.length) break;
+        }
+
+        const folderScan = await scanCurrentFolderSequence(targetSubfolder, targetDirHandle);
+        const padWidth = state.continueFolderSeq && folderScan.padWidth ? folderScan.padWidth : 4;
+        const onScreenFloor = (vIdx === 0 && !useVoiceSubfolder) ? onScreenBaseMax : 0;
+        const assignedIndices = ElevenApiPool.assignSequenceIndices(
+          batchJobs.map(job => ({ cardIndex: vIdx === 0 ? job.card.taskData.index : 0 })),
+          { scan: folderScan, continueSeq: state.continueFolderSeq, onScreenMaxIndex: onScreenFloor }
+        );
+        batchJobs.forEach((job, idx) => {
+          job.index = assignedIndices[idx];
+          job.card.taskData.index = job.index;
+          job.card._suppressAutoDelete = !isLastVoice || failedCardsInMulti.has(job.card);
+          setTaskStatus(job.card, 'pending', null, '', false);
+        });
+
+        const cfg = {
+          ...baseCfg,
+          voice: target.id,
+          voiceName: target.name,
+          folder: targetSubfolder,
+          nestedFolder: useVoiceSubfolder,
+          padWidth,
+          dirHandle: targetDirHandle
+        };
+        const batchSpeed = currentSpeechSpeed();
+        const batchSheetRecords = batchJobs.map(job => {
+          const est = ElevenApiPool.estimateDuration(job.text, { speed: batchSpeed });
+          const fullPath = buildDownloadPath(job.text, cfg, job.index);
+          const audioFilename = fullPath.split('/').pop();
+          return {
+            jobId: job.card.taskData.id,
+            index: job.index,
+            indexLabel: ElevenApiPool.formatSequenceNumber(job.index, cfg.padWidth || 4),
+            audioFilename,
+            splitNote: job.card.dataset.splitNote || '原段',
+            chars: Array.from(job.text).length,
+            duration: est.formatted,
+            status: '待生成',
+            text: job.text,
+            downloaded: false
+          };
+        });
+        for (const rec of batchSheetRecords) {
+          if (!uniqueSheetByCardId.has(rec.jobId)) uniqueSheetByCardId.set(rec.jobId, rec);
+        }
+        state.lastBatchSheetRows = voiceTargets.length > 1 ? [...uniqueSheetByCardId.values()] : batchSheetRecords;
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem('elevenlabs_last_batch_rows', JSON.stringify(state.lastBatchSheetRows)); } catch (_) {}
+        saveCards(); updateBatchProgress();
+
+        setStatus(voiceTargets.length > 1 ? `🎙️ 正在生成声音 ${vIdx + 1}/${voiceTargets.length}：「${target.name}」` : '使用本地声音映射分配任务');
+        const routes = getVoiceRoutes(target.id);
+        const priorities = getAllocationPriorities();
+        const selectedFamily = allocationSelection();
+        const allowPersonalFallback = Boolean((selectedFamily && selectedFamily.category !== 'premade') || String(target.id || '').startsWith('own:')) && state.voicePriority !== 'protect';
+        const buildPoolEntries = () => {
+          const entries = [];
+          for (const item of getPoolKeys()) {
+            let mappedVoiceId = routes.get(item.key);
+            let isFallbackVoice = false;
+            if (!mappedVoiceId && allowPersonalFallback) {
+              const lib = state.voiceLibraries.get(item.key);
+              if (lib && Array.isArray(lib.voices) && lib.voices.length > 0) {
+                const personal = lib.voices.find(v => v && v.voice_id && v.category !== 'premade' && v.is_owner !== false);
+                if (personal) {
+                  mappedVoiceId = personal.voice_id;
+                  isFallbackVoice = true;
+                }
+              } else if (!lib) {
+                mappedVoiceId = '__auto_discover__';
                 isFallbackVoice = true;
               }
-            } else if (!lib) {
-              mappedVoiceId = '__auto_discover__';
-              isFallbackVoice = true;
             }
+            if (!mappedVoiceId) continue;
+            if (mappedVoiceId !== '__auto_discover__' && getVoiceCache(item.key, mappedVoiceId)?.access === 'unavailable') continue;
+            const info = state.quotaListCache[item.key] || {};
+            const fresh = ElevenVoiceIndex.freshQuota(info);
+            const knownZero = !fresh && !info.needsQuotaRefresh && Number.isFinite(info.left) && info.left <= 0 &&
+              Number.isFinite(info.ts) && info.ts <= Date.now() && (!info.resetUnix || info.resetUnix * 1000 > Date.now());
+            const quotaBlocked = fresh && info.quotaState === 'quota';
+            const effectiveVoiceForLimits = mappedVoiceId === '__auto_discover__' ? '' : mappedVoiceId;
+            const limits = state.generationSkips.limits(item.key, effectiveVoiceForLimits, cfg.model, cfg.apiFormat);
+            const priority = priorities.get(item.key) || { rank: 1, coverage: 0, reserved: 0, blocked: false };
+            entries.push({
+              ...item,
+              voiceId: mappedVoiceId,
+              isFallbackVoice,
+              remaining: quotaBlocked ? 0 : (fresh || knownZero) ? info.left : null,
+              accountId: info.accountId,
+              disabled: Boolean(fresh && info.disabled) || limits.disabled || priority.blocked,
+              ceiling: quotaBlocked || knownZero ? 0 : limits.ceiling,
+              readyAt: limits.readyAt,
+              healthRank: info.quotaState === 'ok' ? 0 : (info.quotaState === 'network' || info.quotaState === 'unknown') ? 2 : 1,
+              priorityRank: isFallbackVoice ? 3 : priority.rank,
+              priorityCoverage: priority.coverage,
+              priorityReserved: priority.reserved,
+              skipReason: priority.blocked ? '当前策略保留自定义声音额度，系统声音只使用系统专用账号。' : limits.disabled ? generationDiagnostic(limits.record) : ''
+            });
           }
-          if (!mappedVoiceId) continue;
-          if (mappedVoiceId !== '__auto_discover__' && getVoiceCache(item.key, mappedVoiceId)?.access === 'unavailable') continue;
-          const info = state.quotaListCache[item.key] || {};
-          const fresh = ElevenVoiceIndex.freshQuota(info);
-          const knownZero = !fresh && !info.needsQuotaRefresh && Number.isFinite(info.left) && info.left <= 0 &&
-            Number.isFinite(info.ts) && info.ts <= Date.now() && (!info.resetUnix || info.resetUnix * 1000 > Date.now());
-          const quotaBlocked = fresh && info.quotaState === 'quota';
-          const effectiveVoiceForLimits = mappedVoiceId === '__auto_discover__' ? '' : mappedVoiceId;
-          const limits = state.generationSkips.limits(item.key, effectiveVoiceForLimits, cfg.model, cfg.apiFormat);
-          const priority = priorities.get(item.key) || { rank: 1, coverage: 0, reserved: 0, blocked: false };
-          entries.push({
-            ...item,
-            voiceId: mappedVoiceId,
-            isFallbackVoice,
-            remaining: quotaBlocked ? 0 : (fresh || knownZero) ? info.left : null,
-            accountId: info.accountId,
-            disabled: Boolean(fresh && info.disabled) || limits.disabled || priority.blocked,
-            ceiling: quotaBlocked || knownZero ? 0 : limits.ceiling,
-            readyAt: limits.readyAt,
-            healthRank: info.quotaState === 'ok' ? 0 : (info.quotaState === 'network' || info.quotaState === 'unknown') ? 2 : 1,
-            priorityRank: isFallbackVoice ? 3 : priority.rank,
-            priorityCoverage: priority.coverage,
-            priorityReserved: priority.reserved,
-            skipReason: priority.blocked ? '当前策略保留自定义声音额度，系统声音只使用系统专用账号。' : limits.disabled ? generationDiagnostic(limits.record) : ''
-          });
+          return entries;
+        };
+        activePool = new ElevenApiPool.Pool(buildPoolEntries());
+        if (activePool.candidates(1, new Set()).length === 0) {
+          const currentSkips = state.generationSkips.values();
+          if (currentSkips.some(r => r && (r.scope === 'voice' || r.scope === 'quota'))) {
+            const retained = currentSkips.filter(r => r && r.scope !== 'voice' && r.scope !== 'quota');
+            state.generationSkips = new ElevenApiPool.GenerationSkips(retained);
+            activePool = new ElevenApiPool.Pool(buildPoolEntries());
+          }
         }
-        return entries;
-      };
-      activePool = new ElevenApiPool.Pool(buildPoolEntries());
-      if (activePool.candidates(1, new Set()).length === 0) {
-        const currentSkips = state.generationSkips.values();
-        if (currentSkips.some(r => r && (r.scope === 'voice' || r.scope === 'quota'))) {
-          const retained = currentSkips.filter(r => r && r.scope !== 'voice' && r.scope !== 'quota');
-          state.generationSkips = new ElevenApiPool.GenerationSkips(retained);
-          activePool = new ElevenApiPool.Pool(buildPoolEntries());
-        }
-      }
-      const model = state.modelList.find(item => item.model_id === cfg.model);
-      const limit = model && model.maximum_text_length_per_request;
-      const tasks = batchJobs.filter(job => {
-        if (limit && Array.from(job.text).length > limit) { setTaskStatus(job.card, 'failed', null, `这段文案超过模型单次 ${limit} 字符上限，请拆分后重试。`); return false; }
-        return true;
-      }).sort((a, b) => b.text.length - a.text.length);
-      await ElevenApiPool.run(tasks, activePool, {
-        concurrency: state.concurrency, stopped: () => state.pauseRequested,
-        estimate: text => ElevenApiPool.estimateCost(text, model),
-        generate: async (job, entry) => {
-          await preflightAccountEntry(entry, job.text, model, activePool);
-          if (entry.voiceId === '__auto_discover__') {
-            const lib = await getVoiceLibrary(entry.key).catch(() => null);
-            const voices = (lib && Array.isArray(lib.voices)) ? lib.voices : [];
-            const targetFamilyName = selectedFamily ? normalizeVoiceNameKey(selectedFamily.name) : '';
-            const exact = targetFamilyName ? voices.find(v => v && v.voice_id && normalizeVoiceNameKey(v.name) === targetFamilyName) : null;
-            const personal = voices.find(v => v && v.voice_id && v.category !== 'premade' && v.is_owner !== false);
-            const fallbackAny = voices.find(v => v && v.voice_id);
-            const chosen = exact || personal || fallbackAny;
-            if (!chosen) {
-              if (lib && lib.error && !lib.httpStatus) {
-                throw Object.assign(new Error(lib.error || '查询声音库失败，无法连接'), { kind: 'key', skipScope: 'uncertain', code: 'preflight_network_unreachable' });
+        const limit = model && model.maximum_text_length_per_request;
+        const tasks = batchJobs.filter(job => {
+          if (limit && Array.from(job.text).length > limit) { setTaskStatus(job.card, 'failed', null, `这段文案超过模型单次 ${limit} 字符上限，请拆分后重试。`); return false; }
+          return true;
+        }).sort((a, b) => b.text.length - a.text.length);
+        await ElevenApiPool.run(tasks, activePool, {
+          concurrency: state.concurrency, stopped: () => state.pauseRequested,
+          estimate: text => ElevenApiPool.estimateCost(text, model),
+          generate: async (job, entry) => {
+            await preflightAccountEntry(entry, job.text, model, activePool);
+            if (entry.voiceId === '__auto_discover__') {
+              const lib = await getVoiceLibrary(entry.key).catch(() => null);
+              const voices = (lib && Array.isArray(lib.voices)) ? lib.voices : [];
+              const targetFamilyName = selectedFamily ? normalizeVoiceNameKey(selectedFamily.name) : '';
+              const exact = targetFamilyName ? voices.find(v => v && v.voice_id && normalizeVoiceNameKey(v.name) === targetFamilyName) : null;
+              const personal = voices.find(v => v && v.voice_id && v.category !== 'premade' && v.is_owner !== false);
+              const fallbackAny = voices.find(v => v && v.voice_id);
+              const chosen = exact || personal || fallbackAny;
+              if (!chosen) {
+                if (lib && lib.error && !lib.httpStatus) {
+                  throw Object.assign(new Error(lib.error || '查询声音库失败，无法连接'), { kind: 'key', skipScope: 'uncertain', code: 'preflight_network_unreachable' });
+                }
+                throw Object.assign(new Error('此账号声音库中未找到可用音色'), { status: 404, code: 'voice_not_found' });
               }
-              throw Object.assign(new Error('此账号声音库中未找到可用音色'), { status: 404, code: 'voice_not_found' });
+              entry.voiceId = chosen.voice_id;
             }
-            entry.voiceId = chosen.voice_id;
+            const result = await generate(job.text, { ...cfg, voice: entry.voiceId, key: entry.key });
+            state.voiceAccessCache.set(voiceCacheKey(entry.key, entry.voiceId), { key: entry.key, voice: entry.voiceId, access: 'available', ts: Date.now() });
+            return result;
+          },
+          download: async (job, result) => {
+            const filename = buildDownloadPath(job.text, cfg, job.index);
+            const basename = filename.split('/').pop();
+            const saved = { blob: result.blob, filename, basename };
+            job.card.audioResult = saved;
+            await ElevenAudioStore.put(job.card.taskData.id, saved).catch(() => {});
+            const writtenName = await downloadAudio(job.card, saved, cfg.dirHandle);
+            const rec = batchSheetRecords.find(r => r.jobId === job.card.taskData.id);
+            if (rec) {
+              rec.downloaded = true;
+              rec.status = '已完成';
+              rec.audioFilename = writtenName || basename;
+            }
+            job.card.audioResult = null;
+            await ElevenAudioStore.remove(job.card.taskData.id).catch(() => {});
+          },
+          onStatus: (job, status, entry, message) => {
+            const rec = batchSheetRecords.find(r => r.jobId === job.card.taskData.id);
+            if (rec && ['failed', 'uncertain', 'download_failed'].includes(status)) {
+              rec.status = status === 'failed' ? '失败' : status === 'uncertain' ? '待确认' : '下载失败';
+            }
+            setTaskStatus(job.card, status, entry, message);
+          },
+          onSkip: (entry, error, kind, cost) => {
+            const affected = ['rate', 'uncertain'].includes(kind) && entry.accountId ?
+              getPoolKeys().filter(item => item.key === entry.key || state.quotaListCache[item.key]?.accountId === entry.accountId) : [entry];
+            for (const item of affected) state.generationSkips.mark(error, { key: item.key, voice: routes.get(item.key) || entry.voiceId, model: cfg.model, format: cfg.apiFormat, cost });
+            scheduleQuotaSave();
+            renderGenerationSkips();
+          },
+          onQuota: (pool, changedEntry) => {
+            for (const entry of pool.entries) {
+              if (entry.account !== changedEntry.account) continue;
+              const info = state.quotaListCache[entry.key];
+              if (info && Number.isFinite(entry.account.remaining)) { info.left = entry.account.remaining; info.ts = Date.now(); }
+              if (entry.key === state.currentKey && Number.isFinite(entry.account.remaining)) { state.currentQuota = entry.account.remaining; updateStatsUI(state.currentQuota); }
+            }
+            scheduleQuotaSave();
+            renderPoolControls();
+          },
+          onFatal: () => { state.pauseRequested = true; }
+        });
+
+        for (const job of batchJobs) {
+          if (['failed', 'uncertain', 'download_failed'].includes(job.card.dataset.status)) {
+            failedCardsInMulti.add(job.card);
+            multiProblemCount++;
+            if (job.card.taskData.account) multiProblemAccounts.add(job.card.taskData.account);
           }
-          const result = await generate(job.text, { ...cfg, voice: entry.voiceId, key: entry.key });
-          state.voiceAccessCache.set(voiceCacheKey(entry.key, entry.voiceId), { key: entry.key, voice: entry.voiceId, access: 'available', ts: Date.now() });
-          return result;
-        },
-        download: async (job, result) => {
-          const filename = buildDownloadPath(job.text, cfg, job.index);
-          const basename = filename.split('/').pop();
-          const saved = { blob: result.blob, filename, basename };
-          job.card.audioResult = saved;
-          await ElevenAudioStore.put(job.card.taskData.id, saved).catch(() => {});
-          const writtenName = await downloadAudio(job.card, saved, cfg.dirHandle);
-          const rec = batchSheetRecords.find(r => r.jobId === job.card.taskData.id);
-          if (rec) {
-            rec.downloaded = true;
-            rec.status = '已完成';
-            rec.audioFilename = writtenName || basename;
-          }
-          job.card.audioResult = null;
-          await ElevenAudioStore.remove(job.card.taskData.id).catch(() => {});
-        },
-        onStatus: (job, status, entry, message) => {
-          const rec = batchSheetRecords.find(r => r.jobId === job.card.taskData.id);
-          if (rec && ['failed', 'uncertain', 'download_failed'].includes(status)) {
-            rec.status = status === 'failed' ? '失败' : status === 'uncertain' ? '待确认' : '下载失败';
-          }
-          setTaskStatus(job.card, status, entry, message);
-        },
-        onSkip: (entry, error, kind, cost) => {
-          const affected = ['rate', 'uncertain'].includes(kind) && entry.accountId ?
-            getPoolKeys().filter(item => item.key === entry.key || state.quotaListCache[item.key]?.accountId === entry.accountId) : [entry];
-          for (const item of affected) state.generationSkips.mark(error, { key: item.key, voice: routes.get(item.key) || entry.voiceId, model: cfg.model, format: cfg.apiFormat, cost });
-          scheduleQuotaSave();
-          renderGenerationSkips();
-        },
-        onQuota: (pool, changedEntry) => {
-          for (const entry of pool.entries) {
-            if (entry.account !== changedEntry.account) continue;
-            const info = state.quotaListCache[entry.key];
-            if (info && Number.isFinite(entry.account.remaining)) { info.left = entry.account.remaining; info.ts = Date.now(); }
-            if (entry.key === state.currentKey && Number.isFinite(entry.account.remaining)) { state.currentQuota = entry.account.remaining; updateStatsUI(state.currentQuota); }
-          }
-          scheduleQuotaSave();
-          renderPoolControls();
-        },
-        onFatal: () => { state.pauseRequested = true; }
-      });
-      if (batchSheetRecords.some(r => r.downloaded)) {
-        try { if (typeof localStorage !== 'undefined') localStorage.setItem('elevenlabs_last_batch_rows', JSON.stringify(batchSheetRecords)); } catch (_) {}
-        await saveBatchSheetCsv(batchSheetRecords, cfg);
+        }
+        if (batchSheetRecords.some(r => r.downloaded)) {
+          await saveBatchSheetCsv(batchSheetRecords, cfg);
+        }
       }
     } catch (error) {
       showError(error.message || '批量任务异常');
     } finally {
+      activeBatchVoiceId = '';
+      activeMultiVoicePrefix = '';
+      allocationCache = null;
+      for (const s of sourceItems) { if (s.card) delete s.card._suppressAutoDelete; }
       let snapshotSaved = true;
       await saveQuotaSnapshot().catch(() => { snapshotSaved = false; });
       lockBatch(false);
@@ -1669,12 +1775,12 @@ document.addEventListener('DOMContentLoaded', () => {
       renderPoolControls();
       saveCards();
       refreshFolderSeqHint();
-      const problemCards = batchJobs.filter(job => ['failed', 'uncertain', 'download_failed'].includes(job.card.dataset.status));
-      const problemAccounts = [...new Set(problemCards.map(job => job.card.taskData.account).filter(Boolean))];
+      const problemAccounts = [...multiProblemAccounts];
       const problemHint = problemAccounts.length ? `（出错账号：${problemAccounts.join('、')}，已自动跳过，可点⚙️搜索名称检查或删除）` : '';
       if (!snapshotSaved) setStatus('跳过标记/额度缓存保存失败，当前窗口已保留；请暂勿刷新', 'error');
       else if (state.pauseRequested) setStatus(`已暂停，可继续未完成文案${problemHint}`);
-      else setStatus(ui.batchProgress.textContent + problemHint, problemCards.length ? 'error' : undefined);
+      else if (voiceTargets.length > 1) setStatus(`多声音完成（共 ${voiceTargets.length} 个声音${multiProblemCount ? ` · 失败 ${multiProblemCount} 次` : ''}）${problemHint}`, multiProblemCount ? 'error' : undefined);
+      else setStatus(ui.batchProgress.textContent + problemHint, multiProblemCount ? 'error' : undefined);
     }
   });
 
@@ -1757,11 +1863,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function buildDownloadPath(text, cfg, index) {
-    const safe = value => String(value || '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^\.+|[. ]+$/g, '').trim();
-    const cleanText = String(text || '').replace(/^\s*(?:\[[^\]\n]{1,300}\]\s*)+/, '').trim() || String(text || '');
-    const seqLabel = ElevenApiPool.formatSequenceNumber(index, cfg.padWidth || 4);
-    const filename = `${seqLabel}_${safe(cleanText.substring(0, 15)) || 'audio'}.${cfg.fileExt}`;
-    const relDir = ElevenApiPool.normalizeRelativeFolder(cfg.baseFolder, cfg.folder, false);
+    const filename = ElevenApiPool.buildAudioFilenameParts({
+      index,
+      padWidth: cfg.padWidth || 4,
+      text,
+      fileExt: cfg.fileExt,
+      voiceName: cfg.voiceName || '',
+      includeVoiceInName: Boolean(cfg.includeVoiceInName)
+    });
+    const relDir = ElevenApiPool.normalizeRelativeFolder(cfg.baseFolder, cfg.folder, Boolean(cfg.nestedFolder));
     return `${relDir}/${filename}`;
   }
 
@@ -1811,6 +1921,46 @@ document.addEventListener('DOMContentLoaded', () => {
   // 7. API 数据获取 (Voices, Models, Quota)
   // ==========================================
   function selectedVoiceId() { return ui.customVoiceId.value.trim() || ui.voice.value; }
+  function resolveVoiceDisplayName(voiceSelectionId) {
+    if (!voiceSelectionId) return '';
+    ensureVoiceFamilies();
+    const direct = state.voiceFamilies.get(voiceSelectionId);
+    if (direct && direct.name) return direct.name;
+    const byId = [...state.voiceFamilies.values()].find(family => family.voiceIds && family.voiceIds.has(voiceSelectionId));
+    if (byId && byId.name) return byId.name;
+    const cat = state.voiceCatalog.get(voiceSelectionId);
+    if (cat && cat.name) return cat.name;
+    if (String(voiceSelectionId).startsWith('own:')) {
+      try { return decodeURIComponent(String(voiceSelectionId).slice(4)); } catch (_) { return String(voiceSelectionId).slice(4); }
+    }
+    const opt = ui.voice && Array.from(ui.voice.options || []).find(o => o.value === voiceSelectionId);
+    if (opt && opt.textContent) return opt.textContent.split(' · ')[0].trim();
+    return String(voiceSelectionId);
+  }
+  function getActiveMultiVoiceTargets() {
+    const seen = new Set();
+    const targets = [];
+    for (const id of state.multiVoiceIds || []) {
+      const cleanId = String(id || '').trim();
+      if (!cleanId || seen.has(cleanId)) continue;
+      seen.add(cleanId);
+      targets.push({ id: cleanId, name: resolveVoiceDisplayName(cleanId) || cleanId });
+    }
+    return targets;
+  }
+  function resolveBatchVoiceTargets() {
+    if (state.multiVoiceEnabled) return getActiveMultiVoiceTargets();
+    const v = selectedVoiceId();
+    return v ? [{ id: v, name: resolveVoiceDisplayName(v) || v }] : [];
+  }
+  function saveMultiVoicePrefs() {
+    chrome.storage.local.set({
+      multi_voice_enabled: Boolean(state.multiVoiceEnabled),
+      multi_voice_ids: state.multiVoiceIds,
+      auto_voice_subfolder: Boolean(state.autoVoiceSubfolder),
+      include_voice_in_name: Boolean(state.includeVoiceInName)
+    });
+  }
   function selectedOutputFormat() { return ui.format.value === 'mp3_as_mp4' ? 'mp3_44100_128' : ui.format.value; }
   function ensureVoiceFamilies() {
     if (!voiceFamiliesDirty) return;
@@ -1820,12 +1970,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function allocationSelection() {
     ensureVoiceFamilies();
-    const voice = selectedVoiceId();
+    const voice = activeBatchVoiceId || selectedVoiceId();
     return state.voiceFamilies.get(voice) || [...state.voiceFamilies.values()].find(family => family.voiceIds.has(voice)) || null;
   }
   function getAllocationPriorities() {
     const selected = allocationSelection();
-    const signature = selected?.id || selectedVoiceId();
+    const signature = selected?.id || (activeBatchVoiceId || selectedVoiceId());
     if (!allocationCache || allocationCache.selection !== signature || allocationCache.policy !== state.voicePriority) {
       const items = getPoolKeys().map(item => ({ ...item, accountId: state.quotaListCache[item.key]?.accountId }));
       allocationCache = { selection: signature, policy: state.voicePriority,
@@ -1840,9 +1990,9 @@ document.addEventListener('DOMContentLoaded', () => {
       priority.rank === 1 ? '声音库未知 · 备用' : `保留其他自定义声音 · 最少 ${priority.coverage} 个账号共享 · ${priority.reserved} 组`;
     return label + (priority.blocked ? ' · 已保护' : '');
   }
-  function getVoiceRoutes(selection = selectedVoiceId(), ignoreCustom = false) {
+  function getVoiceRoutes(selection = activeBatchVoiceId || selectedVoiceId(), ignoreCustom = false) {
     ensureVoiceFamilies();
-    const custom = !ignoreCustom && ui.customVoiceId.value.trim();
+    const custom = !ignoreCustom && !activeBatchVoiceId && ui.customVoiceId.value.trim();
     let family = !custom && state.voiceFamilies.get(selection);
     if (!custom && !family && typeof selection === 'string' && selection.startsWith('own:')) {
       const targetNameKey = normalizeVoiceNameKey(decodeURIComponent(selection.slice(4)));
@@ -2074,6 +2224,132 @@ document.addEventListener('DOMContentLoaded', () => {
       ui.voice.value = selected;
       preferredVoice = selected;
     }
+    renderMultiVoiceControls();
+  }
+
+  function renderMultiVoiceControls() {
+    if (!ui.multiVoiceList || !ui.multiVoiceSummary) return;
+    if (ui.multiVoicePanel) ui.multiVoicePanel.classList.toggle('hidden', !state.multiVoiceEnabled);
+    ensureVoiceFamilies();
+    const checkedSet = new Set(state.multiVoiceIds || []);
+    const query = ui.voiceSearch ? ui.voiceSearch.value.trim().toLowerCase() : '';
+    const items = [...state.voiceFamilies.values()]
+      .sort((a, b) => (a.category === 'premade' ? 1 : 0) - (b.category === 'premade' ? 1 : 0) || a.name.localeCompare(b.name))
+      .map(family => {
+        const routes = getVoiceRoutes(family.id, true);
+        const sources = new Set([...routes].filter(([key, id]) => getVoiceCache(key, id)?.access !== 'unavailable').map(([key]) => key));
+        return { id: family.id, name: family.name, category: family.category, apiCount: sources.size };
+      });
+    const knownIds = new Set(items.map(i => i.id));
+    for (const id of checkedSet) {
+      if (id && !knownIds.has(id)) {
+        items.unshift({ id, name: resolveVoiceDisplayName(id) || id, category: 'custom', apiCount: getVoiceRoutes(id).size });
+      }
+    }
+    const visible = items.filter(item => !query || checkedSet.has(item.id) || item.name.toLowerCase().includes(query) || item.id.toLowerCase().includes(query));
+    ui.multiVoiceList.replaceChildren();
+    if (!visible.length) {
+      const tip = document.createElement('div');
+      tip.className = 'empty-tip';
+      tip.textContent = items.length ? '无匹配声音' : '暂无可用声音，请先汇总声音库';
+      ui.multiVoiceList.appendChild(tip);
+    } else {
+      for (const item of visible) {
+        const row = document.createElement('div');
+        const isChecked = checkedSet.has(item.id);
+        row.className = 'multi-voice-item' + (isChecked ? ' checked' : '');
+        const label = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = item.id;
+        cb.checked = isChecked;
+        cb.disabled = state.batchRunning;
+        cb.addEventListener('change', () => {
+          const next = new Set(state.multiVoiceIds || []);
+          if (cb.checked) next.add(item.id);
+          else next.delete(item.id);
+          state.multiVoiceIds = [...next];
+          saveMultiVoicePrefs();
+          renderMultiVoiceControls();
+        });
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'multi-voice-name';
+        nameSpan.textContent = (item.category === 'premade' ? '' : '★ ') + item.name;
+        nameSpan.title = `${item.name} (${item.id})`;
+        label.appendChild(cb);
+        label.appendChild(nameSpan);
+        const meta = document.createElement('span');
+        meta.className = 'multi-voice-meta';
+        meta.textContent = `${item.apiCount} API`;
+        row.appendChild(label);
+        row.appendChild(meta);
+        ui.multiVoiceList.appendChild(row);
+      }
+    }
+    const selectedCount = (state.multiVoiceIds || []).filter(Boolean).length;
+    ui.multiVoiceSummary.textContent = state.multiVoiceEnabled ? `已选 ${selectedCount} 个声音` : '单声模式';
+    if (typeof updateStats === 'function') updateStats();
+  }
+
+  if (ui.multiVoiceToggle) {
+    ui.multiVoiceToggle.addEventListener('change', () => {
+      state.multiVoiceEnabled = Boolean(ui.multiVoiceToggle.checked);
+      if (state.multiVoiceEnabled) {
+        if (!state.multiVoiceIds.length) {
+          const cur = selectedVoiceId();
+          if (cur) state.multiVoiceIds = [cur];
+        }
+        if (ui.includeVoiceInName && !ui.includeVoiceInName.checked && state.includeVoiceInName === false) {
+          state.includeVoiceInName = true;
+          ui.includeVoiceInName.checked = true;
+        }
+      }
+      saveMultiVoicePrefs();
+      renderMultiVoiceControls();
+    });
+  }
+  if (ui.multiVoiceSelectAllBtn) {
+    ui.multiVoiceSelectAllBtn.addEventListener('click', () => {
+      if (state.batchRunning) return;
+      const checkboxes = ui.multiVoiceList ? ui.multiVoiceList.querySelectorAll('input[type="checkbox"]') : [];
+      const next = new Set(state.multiVoiceIds || []);
+      for (const cb of checkboxes) if (cb.value) next.add(cb.value);
+      state.multiVoiceIds = [...next];
+      saveMultiVoicePrefs();
+      renderMultiVoiceControls();
+    });
+  }
+  if (ui.multiVoiceClearBtn) {
+    ui.multiVoiceClearBtn.addEventListener('click', () => {
+      if (state.batchRunning) return;
+      state.multiVoiceIds = [];
+      saveMultiVoicePrefs();
+      renderMultiVoiceControls();
+    });
+  }
+  if (ui.multiVoiceSyncCurBtn) {
+    ui.multiVoiceSyncCurBtn.addEventListener('click', () => {
+      if (state.batchRunning) return;
+      const cur = selectedVoiceId();
+      if (!cur) return showError('请先在上方选择一个声音或输入 Voice ID。');
+      const next = new Set(state.multiVoiceIds || []);
+      next.add(cur);
+      state.multiVoiceIds = [...next];
+      saveMultiVoicePrefs();
+      renderMultiVoiceControls();
+    });
+  }
+  if (ui.autoVoiceSubfolder) {
+    ui.autoVoiceSubfolder.addEventListener('change', () => {
+      state.autoVoiceSubfolder = Boolean(ui.autoVoiceSubfolder.checked);
+      saveMultiVoicePrefs();
+    });
+  }
+  if (ui.includeVoiceInName) {
+    ui.includeVoiceInName.addEventListener('change', () => {
+      state.includeVoiceInName = Boolean(ui.includeVoiceInName.checked);
+      saveMultiVoicePrefs();
+    });
   }
 
   async function getVoiceLibrary(key, force = false) {
@@ -3568,11 +3844,19 @@ document.addEventListener('DOMContentLoaded', () => {
         : '输入文案后自动根据标点与短句智能估算总时长';
     }
     
-    const ready = cards.some(card => card.querySelector('textarea').value.trim() && ['pending', 'failed'].includes(card.dataset.status));
+    const readyCards = cards.filter(card => card.querySelector('textarea').value.trim() && ['pending', 'failed'].includes(card.dataset.status));
+    const ready = readyCards.length > 0;
     const summary = state.poolSummary;
     if (summary) ui.remainChars.textContent = `综合额度: ${ui.quotaDisplay.textContent} credits`;
-    ui.genBtn.disabled = state.batchRunning || state.keyMaintenance || previewRunning || !ready || !getPoolKeys().length;
-    ui.genBtn.textContent = state.batchRunning ? '自动生成中...' : state.pauseRequested ? '继续未完成文案' : '开始自动生成';
+    const multiTargets = state.multiVoiceEnabled ? getActiveMultiVoiceTargets() : [];
+    ui.genBtn.disabled = state.batchRunning || state.keyMaintenance || previewRunning || !ready || !getPoolKeys().length || (state.multiVoiceEnabled && !multiTargets.length);
+    ui.genBtn.textContent = state.batchRunning
+      ? '自动生成中...'
+      : state.pauseRequested
+        ? '继续未完成文案'
+        : state.multiVoiceEnabled
+          ? (multiTargets.length > 0 ? `开始多声音生成 (${multiTargets.length}声·共${readyCards.length * multiTargets.length}条)` : '请至少勾选 1 个声音')
+          : '开始自动生成';
     ui.genBtn.style.background = '';
   }
 

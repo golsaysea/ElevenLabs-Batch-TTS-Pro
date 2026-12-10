@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <title>ElevenLabs 负载均衡工坊 8.0.4</title>
+  <title>ElevenLabs 负载均衡工坊 8.1.0</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
       <div class="sidebar-header">
         <div class="brand">
           <span class="logo-icon">🎙️</span>
-          <span class="logo-text">ElevenLabs <small>负载均衡 8.0.4</small></span>
+          <span class="logo-text">ElevenLabs <small>负载均衡 8.1.0</small></span>
         </div>
         <div class="header-actions">
           <button id="checkUpdateBtn" class="icon-btn-round" title="检查 GitHub 最新版本更新">🔄</button>
@@ -120,6 +120,31 @@
           </div>
         </div>
         <input id="voiceSearch" class="voice-id-input" type="search" placeholder="搜索声音名称 / Voice ID" aria-label="搜索声音" style="margin-top:8px;">
+        <div class="multi-voice-box">
+          <div class="multi-voice-toolbar">
+            <label class="multi-voice-check" title="开启后可同时勾选多个声音，填写一份文案即可自动为每个声音单独建文件夹并分别生成音频">
+              <input type="checkbox" id="multiVoiceToggle">
+              <span>🎭 多选声音批量生成</span>
+            </label>
+            <span id="multiVoiceSummary" class="multi-voice-summary">单声模式</span>
+          </div>
+          <div id="multiVoicePanel" class="multi-voice-panel hidden">
+            <div class="multi-voice-actions">
+              <button type="button" id="multiVoiceSelectAllBtn" class="btn-text-small">全选</button>
+              <button type="button" id="multiVoiceClearBtn" class="btn-text-small">清空</button>
+              <button type="button" id="multiVoiceSyncCurBtn" class="btn-text-small" title="把上方当前声音加入勾选列表">+ 加入当前</button>
+            </div>
+            <div id="multiVoiceList" class="multi-voice-list" role="group" aria-label="多选声音列表"></div>
+            <label class="multi-voice-option" title="开启后会在目标目录下以每个声音名称自动新建独立子文件夹">
+              <input type="checkbox" id="autoVoiceSubfolder" checked>
+              <span>📁 每个声音自动新建文件夹</span>
+            </label>
+          </div>
+          <label class="multi-voice-option" title="开启后生成的音频文件名会自动附带声音名称（如 0001_声音名_文案.mp3）">
+            <input type="checkbox" id="includeVoiceInName">
+            <span>🏷️ 文件名带上声音名称</span>
+          </label>
+        </div>
         <div class="voice-pool-controls">
           <button id="scanVoiceLibrariesBtn" class="btn-text-small">汇总声音库</button>
           <button id="scanVoicePoolBtn" class="btn-text-small">扫描声音权限</button>

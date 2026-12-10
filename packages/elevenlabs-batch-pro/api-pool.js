@@ -830,5 +830,27 @@
     });
   }
 
-  return { Pool, GenerationSkips, run, estimateCost, extractFirstSentence, formatDuration, estimateDuration, splitTextIntoTwo, splitOverThreeMinutes, expandOverThreeMinutes, classifyError, isFormatAccessError, formatFromError, splitTexts, summarize, parseAudioSequenceInfo, normalizeRelativeFolder, scanFolderSequences, formatSequenceNumber, assignSequenceIndices };
+  function sanitizeFilenameSegment(value, maxLen = 40) {
+    const cleaned = String(value || '')
+      .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
+      .replace(/\s+/g, ' ')
+      .replace(/^\.+|[. ]+$/g, '')
+      .trim();
+    if (!cleaned) return '';
+    const safeReserved = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(cleaned) ? `_${cleaned}` : cleaned;
+    const limit = Math.max(1, Number(maxLen) || 40);
+    return Array.from(safeReserved).slice(0, limit).join('').replace(/[. ]+$/g, '').trim();
+  }
+
+  function buildAudioFilenameParts(options = {}) {
+    const seqLabel = formatSequenceNumber(options.index || 1, options.padWidth ?? 4);
+    const cleanText = String(options.text || '').replace(/^\s*(?:\[[^\]\n]{1,300}\]\s*)+/, '').trim() || String(options.text || '');
+    const safeText = sanitizeFilenameSegment(cleanText.substring(0, 15), 25) || 'audio';
+    const voicePart = options.includeVoiceInName ? sanitizeFilenameSegment(options.voiceName, 36) : '';
+    const ext = sanitizeFilenameSegment(options.fileExt || 'mp3', 10) || 'mp3';
+    const stem = voicePart ? `${seqLabel}_${voicePart}_${safeText}` : `${seqLabel}_${safeText}`;
+    return `${stem}.${ext}`;
+  }
+
+  return { Pool, GenerationSkips, run, estimateCost, extractFirstSentence, formatDuration, estimateDuration, splitTextIntoTwo, splitOverThreeMinutes, expandOverThreeMinutes, classifyError, isFormatAccessError, formatFromError, splitTexts, summarize, parseAudioSequenceInfo, normalizeRelativeFolder, scanFolderSequences, formatSequenceNumber, assignSequenceIndices, sanitizeFilenameSegment, buildAudioFilenameParts };
 });

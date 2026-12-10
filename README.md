@@ -1,13 +1,17 @@
- ElevenLabs Batch TTS Pro (ElevenLabs 批量语音生成插件)
+# ElevenLabs Batch TTS Pro (ElevenLabs 批量语音生成插件)
 
 Chrome Manifest V3 扩展程序：支持 ElevenLabs 批量语音合成 (TTS)、**批量在开头增加风格/演唱标签 (`🏷️ 开头标签` + `➕ 批量加到开头` + `导入自动加`)**、**智能自动添加情绪与停顿标签 (`🎭 自动添加标签` / `Auto-add tags`)**、**最新官方音频效果 (`🎛️ 音频效果`：空格混响 `Small Room` / `Big Room` / `Hall` + `+ 添加效果` 滤波器与背景环境音)**、**自动检查 GitHub 更新提示与一键下载更新包 (`🔄`)**、多 API 负载均衡与自动故障切换、首句试听缓存 (`🔊 试听首句`)、标点短句智能时长估算、超 3 分钟文案顶部红色提示与手动拆分为 2 段 (`🔴 超3分钟·可拆分`)、一键复制到谷歌表格/Excel (`📋 复制到表格`)、批量导出自动备份 `000_文案对照表.csv`、重名/误复制声音一键清理 (`🧹 清理声音`)，以及 AI 音效 / 免费 BGM 配乐降级生成 / 变声 / 人声提取 / 语音转文字工坊 (`🧰 其他工具`)。
 
 ## 包含版本 (Packages)
 
-- `packages/elevenlabs-batch-pro` — **多账号 API 池智能负载均衡版** (`v8.0.4`)
-- `packages/elevenlabs-batch-standard` — **经典多 Key 标准版** (`v6.9.3`)
+- `packages/elevenlabs-batch-pro` — **多账号 API 池智能负载均衡版** (`v8.1.0`)
+- `packages/elevenlabs-batch-standard` — **经典多 Key 标准版** (`v6.10.0`)
 
 ## 核心功能亮点 (Key Features)
+
+0. **🎭 多选声音批量生成 · 自动分声音建文件夹 · 文件名带声音名 (`v8.1.0` 新增)**
+   - 在 **Voice** 控制区勾选 **`🎭 多选声音批量生成`** 即可一次勾选多个声音，填写 N 条文案一次性产出 `M 声音 × N 文案` 多个版本（支持搜索过滤、`全选` / `清空` / `+ 加入当前`）。
+   - 默认开启 **`📁 每个声音自动新建文件夹`** 与 **`🏷️ 文件名带上声音名称`**（单独使用单声音时也可随时开启命名带声音名）：每个声音自动新建独立子目录（如 `AlphaNarrator/`、`BetaCloned/`，兼容本地文件夹选择直写与 Chrome 下载目录），音频命名自动变为 `0001_Rachel_文案首句.mp3`，每个声音文件夹独立延续已有序号并各自生成 `000_文案对照表.csv`，`📋 复制到表格` 仍贴心保留去重后的原始文案行。
 
 1. **🏷️ 批量在开头增加标签 & 🎭 智能自动添加标签 (`Auto-add tags`)**
    - **🏷️ 开头标签批量操作栏**：内置常用风格/演唱指令预设（如 `[Sing everything in a powerful, raspy, soulful female Gospel style with emotional vibrato and sustained notes. No speaking, singing only.]` 福音灵魂女声纯歌唱、温暖旋律纯歌唱、虔诚祈祷风、感召力布道、耳语/激动/深情轻叹等），支持自由输入任意开头标签（自动补齐 `[ ]`），一键 **`➕ 批量加到开头`**（智能去重替换，不重复叠加）、**`🧹 清除开头标签`**，以及勾选 **`导入自动加`** 实现粘贴/批量导入时自动为每段加上开头标签。
