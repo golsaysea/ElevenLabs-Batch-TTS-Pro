@@ -17,40 +17,24 @@ function generateEdgeMuid() {
 
 async function installEdgeTtsDnrRules() {
   if (!chrome?.declarativeNetRequest?.updateSessionRules) return { ok: false, skipped: true };
-  const muid = generateEdgeMuid();
   await chrome.declarativeNetRequest.updateSessionRules({
     removeRuleIds: [EDGE_TTS_RULE_WS, EDGE_TTS_RULE_VOICES],
     addRules: [
       {
         id: EDGE_TTS_RULE_WS,
-        priority: 1,
+        priority: 2,
         action: {
           type: 'modifyHeaders',
           requestHeaders: [
             { header: 'Origin', operation: 'set', value: 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold' },
             { header: 'User-Agent', operation: 'set', value: EDGE_TTS_UA },
             { header: 'Pragma', operation: 'set', value: 'no-cache' },
-            { header: 'Cache-Control', operation: 'set', value: 'no-cache' },
-            { header: 'Cookie', operation: 'set', value: `muid=${muid};` }
+            { header: 'Cache-Control', operation: 'set', value: 'no-cache' }
           ]
         },
         condition: {
-          urlFilter: '||speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1',
-          resourceTypes: ['websocket']
-        }
-      },
-      {
-        id: EDGE_TTS_RULE_VOICES,
-        priority: 1,
-        action: {
-          type: 'modifyHeaders',
-          requestHeaders: [
-            { header: 'User-Agent', operation: 'set', value: EDGE_TTS_UA }
-          ]
-        },
-        condition: {
-          urlFilter: '||speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list',
-          resourceTypes: ['xmlhttprequest', 'other']
+          requestDomains: ['speech.platform.bing.com'],
+          resourceTypes: ['websocket', 'xmlhttprequest', 'other']
         }
       }
     ]

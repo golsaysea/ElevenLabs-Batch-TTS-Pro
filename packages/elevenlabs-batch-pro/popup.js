@@ -4298,7 +4298,12 @@ document.addEventListener('DOMContentLoaded', () => {
         previewBtn.textContent = '🔊 试听首句';
         previewBtn.classList.remove('playing');
       }
-      previewBtn.disabled = state.batchRunning || state.keyMaintenance || previewRunning || !firstSentence || !getPoolKeys().length;
+      const hasPreviewCreds = state.ttsEngine === 'edge'
+        ? true
+        : state.ttsEngine === 'gemini'
+          ? state.geminiKeys.length > 0
+          : getPoolKeys().length > 0;
+      previewBtn.disabled = state.batchRunning || state.keyMaintenance || previewRunning || !firstSentence || !hasPreviewCreds;
       previewBtn.title = firstSentence
         ? `试听第一句：${firstSentence}${isCached ? '\n（已缓存，点击直接免扣费播放）' : ''}`
         : '请先输入文案后再试听第一句';
@@ -6318,9 +6323,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 🔄 GitHub 自动检查更新与提示下载
   const GITHUB_REPO = 'golsaysea/ElevenLabs-Batch-TTS-Pro';
-  const CURRENT_EXT_VERSION = '8.2.0';
+  const CURRENT_EXT_VERSION = '8.2.1';
   const REMOTE_MANIFEST_PATH = 'packages/elevenlabs-batch-pro/manifest.json';
-  const DEFAULT_ZIP_NAME = 'elevenlabs-batch-pro-v8.2.0.zip';
+  const DEFAULT_ZIP_NAME = 'elevenlabs-batch-pro-v8.2.1.zip';
   const checkUpdateBtn = document.getElementById('checkUpdateBtn');
   const githubUpdateBanner = document.getElementById('githubUpdateBanner');
   const githubUpdateText = document.getElementById('githubUpdateText');

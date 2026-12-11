@@ -869,14 +869,55 @@
     return headers;
   }
 
+  const EDGE_DNR_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0';
+
   async function ensureEdgeDnrRules(customEnsure) {
     if (typeof customEnsure === 'function') return await customEnsure();
+    const isExtPage = typeof location !== 'undefined' && location && location.protocol === 'chrome-extension:';
+    if (isExtPage && (typeof chrome === 'undefined' || !chrome.declarativeNetRequest || typeof chrome.declarativeNetRequest.updateSessionRules !== 'function')) {
+      return { ok: false, missingPermission: true, reason: 'declarativeNetRequest_unavailable' };
+    }
+    if (typeof chrome !== 'undefined' && chrome.declarativeNetRequest && typeof chrome.declarativeNetRequest.updateSessionRules === 'function') {
+      try {
+        await chrome.declarativeNetRequest.updateSessionRules({
+          removeRuleIds: [9101, 9102],
+          addRules: [
+            {
+              id: 9101,
+              priority: 2,
+              action: {
+                type: 'modifyHeaders',
+                requestHeaders: [
+                  { header: 'Origin', operation: 'set', value: 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold' },
+                  { header: 'User-Agent', operation: 'set', value: EDGE_DNR_UA },
+                  { header: 'Pragma', operation: 'set', value: 'no-cache' },
+                  { header: 'Cache-Control', operation: 'set', value: 'no-cache' }
+                ]
+              },
+              condition: {
+                requestDomains: ['speech.platform.bing.com'],
+                resourceTypes: ['websocket', 'xmlhttprequest', 'other']
+              }
+            }
+          ]
+        });
+        return { ok: true, direct: true };
+      } catch (err) {
+        return { ok: false, error: err && err.message ? err.message : String(err) };
+      }
+    }
     if (typeof chrome !== 'undefined' && chrome?.runtime?.sendMessage) {
       return await new Promise(resolve => {
         try {
-          chrome.runtime.sendMessage({ type: 'ensureEdgeTtsRules' }, res => resolve(res || { ok: true }));
-        } catch (_) {
-          resolve({ ok: false });
+          chrome.runtime.sendMessage({ type: 'ensureEdgeTtsRules' }, res => {
+            if (chrome.runtime && chrome.runtime.lastError) {
+              resolve({ ok: false, error: chrome.runtime.lastError.message });
+            } else {
+              resolve(res || { ok: false, reason: 'no_response' });
+            }
+          });
+        } catch (err) {
+          resolve({ ok: false, error: err && err.message ? err.message : String(err) });
         }
       });
     }
@@ -1094,10 +1135,15 @@
   }) {
     const cleanText = String(text || '').trim();
     if (!cleanText) throw new Error('配音文案不能为空');
+    const ruleCheck = await ensureEdgeDnrRules(ensureRules);
+    if (ruleCheck && ruleCheck.missingPermission) {
+      throw new Error('微软语音所需扩展权限尚未生效：请先打开 chrome://extensions/ 点击本插件卡片右下角的「🔄 刷新」按钮，再重新打开窗口即可正常使用。');
+    }
     let lastError = null;
+    let voicesHttpStatus = 0;
     for (let attempt = 0; attempt < 3; attempt++) {
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-      await ensureEdgeDnrRules(ensureRules);
+      if (attempt > 0) await ensureEdgeDnrRules(ensureRules);
       try {
         return await synthesizeEdgeOnce({ text: cleanText, voiceId, rate, pitch, signal, WebSocketImpl, timeoutMs });
       } catch (err) {
@@ -1107,6 +1153,7 @@
         try {
           const doFetch = fetchImpl || fetch;
           const r = await doFetch(EDGE_VOICES_URL);
+          voicesHttpStatus = r && typeof r.status === 'number' ? r.status : 0;
           const dt = r.headers && typeof r.headers.get === 'function' ? r.headers.get('date') : '';
           if (dt) adjustEdgeClockSkew(dt);
         } catch (_) {}
@@ -1115,7 +1162,14 @@
         }
       }
     }
-    throw lastError || new Error('微软 Edge 在线配音失败');
+    const baseMsg = lastError?.message || '微软 Edge 在线配音失败';
+    if (ruleCheck && ruleCheck.ok === false && !ruleCheck.skipped) {
+      throw new Error(`${baseMsg}（扩展请求头规则未生效：${ruleCheck.error || ruleCheck.reason || '请到 chrome://extensions/ 刷新插件后重试'}）`);
+    }
+    if (voicesHttpStatus === 200) {
+      throw new Error(`${baseMsg}（可访问微软语音列表，但 WebSocket 握手被拒；若刚更新插件请到 chrome://extensions/ 点「🔄 刷新」并重开窗口，或检查代理/VPN 是否拦截 wss://speech.platform.bing.com）`);
+    }
+    throw new Error(baseMsg);
   }
 
   return {

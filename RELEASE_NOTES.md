@@ -1,13 +1,8 @@
-# Release v8.2.0
+# Release v8.2.1
 
-## 新增与优化功能 (What's New)
+## 修复与优化 (Fixes & Improvements)
 
-- **🚀 主界面三引擎自由切换（ElevenLabs / ✨ Google Gemini / 🌐 微软 Edge）**：
-  - 在负载均衡版（Pro）左侧顶部新增三段式 **配音引擎切换条**，切换引擎时自动隔离并记忆各引擎的上次所选声音与多选声音列表，**完整复用**现有文案队列、多选声音批量生成、每个声音自动新建子文件夹、文件名带声音名、延续文件夹序号、本地文件夹直写、首句试听、`📋 复制到表格` 与 `000_文案对照表.csv`。
-- **✨ Google Gemini Key 语音生成（纯前端免安装）**：
-  - 支持一次粘贴多个免费的 Google AI Studio Gemini API Key 自动去重保存、轮询并发与 429 限流自动故障切换，内置 **`🧪 测试可用性`**。
-  - 完整内置 **24 个精选场景人设音色**（虔诚祈祷女声、庄重牧师祈祷男声、圣经朗诵、心灵治愈、纪录片、播客等）+ **30 个 Gemini 2.5 原生音色** + **52 个 Google Cloud TTS 音色**（Key 开通 Cloud TTS 直接返回 MP3，未开通自动回退至原生 Gemini 2.5 音色）；支持选择 `gemini-2.5-flash-preview-tts` / `gemini-2.5-pro-preview-tts`、语气风格预设与自定义导演提示词，纯 JS 封装无损 `.wav` 输出。
-- **🌐 微软 Edge 免费在线神经语音（免 Key · 原生 MP3 + 精准 SRT）**：
-  - 纯 JS 内置最新 `Sec-MS-GEC` 签名算法并通过 Chrome MV3 `declarativeNetRequest` 自动补齐握手请求头，**零 Key、零 Python / FFmpeg 依赖**，在线读取 300+ 微软官方神经语音，支持语言快捷筛选、语速（`-50%` ~ `+100%`）与音调（`-50Hz` ~ `+50Hz`）调节。
-- **📝 可选同步导出 `.srt` 字幕（默认关闭）**：
-  - 左侧选项区新增 **`📝 同步导出 .srt 字幕`** 复选框（默认关闭）；勾选后在生成音频的同时自动于同目录导出同名 `.srt` 字幕文件（支持浏览器下载目录及本地绑定目录直写；微软 Edge 输出官方句子级时间轴，Gemini / ElevenLabs 输出按句长比例估算时间轴）。
+- **🔧 修复 Google Chrome 中微软 Edge 语音连接失败问题**：
+  - 新增静态声明式规则文件 `edge-dnr-rules.json`（`declarative_net_request.rule_resources`）并补充 `declarativeNetRequestWithHostAccess` 与 `*://speech.platform.bing.com/*` 权限，插件启动瞬间即由浏览器底层自动为 `speech.platform.bing.com` 注入合规 `User-Agent` 与 `Origin` 请求头，不再依赖后台 Service Worker 唤醒时机，同时移除容易被 Chrome 拦截的 `Cookie` 头部修改项。
+  - 在 `tts-providers.js` 中改为直接调用 `chrome.declarativeNetRequest.updateSessionRules` 并新增权限自检：若覆盖文件后尚未在 `chrome://extensions/` 点击「🔄 刷新」导致新权限未生效，会给出明确中文指引提示，避免静默 403 报错；同时针对网络/代理拦截 `wss://speech.platform.bing.com` 提供细化诊断提示。
+- 包含 `v8.2.0` 全部特性：主界面三引擎切换（ElevenLabs / ✨ Google Gemini Key / 🌐 微软 Edge 免费神经语音）、可选同步导出 `.srt` 字幕（默认关闭）、多选声音分文件夹批量生成与延续序号。
