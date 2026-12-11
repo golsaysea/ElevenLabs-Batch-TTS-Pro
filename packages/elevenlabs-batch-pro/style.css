@@ -177,6 +177,14 @@ body.dark-mode .quota-tag.low { background: #450a0a; color: #fca5a5; }
 body.dark-mode .quota-tag.loading { background: #374151; color: #9ca3af; }
 body.dark-mode .key-list-scrollable { background: #1a1b1e; }
 .key-list-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.key-category-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 3px; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; }
+.key-cat-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text-sub); font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.18s; }
+.key-cat-tab:hover { color: var(--text-main); background: rgba(34, 139, 230, 0.08); }
+.key-cat-tab.active { background: var(--bg-card); color: var(--primary); border-color: rgba(34, 139, 230, 0.35); box-shadow: var(--shadow-sm); }
+.key-tab-badge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--bg-input); color: var(--text-sub); font-family: monospace; }
+.key-cat-tab.active .key-tab-badge { background: rgba(34, 139, 230, 0.14); color: var(--primary); }
+.gemini-key-test-btn { border: 1px solid var(--border); background: var(--bg-card); color: var(--text-sub); border-radius: 4px; padding: 2px 6px; font-size: 11px; cursor: pointer; }
+.gemini-key-test-btn:hover { border-color: var(--primary); color: var(--primary); }
 .key-list-toolbar input { min-width: 0; flex: 1 1 160px; }
 .key-list-toolbar button { flex-shrink: 0; }
 .key-cleanup-option { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-sub); line-height: 1.5; }

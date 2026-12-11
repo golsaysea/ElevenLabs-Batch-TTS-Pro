@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <title>ElevenLabs 负载均衡工坊 8.2.1</title>
+  <title>ElevenLabs 负载均衡工坊 8.2.2</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
       <div class="sidebar-header">
         <div class="brand">
           <span class="logo-icon">🎙️</span>
-          <span class="logo-text">ElevenLabs <small>负载均衡 8.2.1</small></span>
+          <span class="logo-text">ElevenLabs <small>负载均衡 8.2.2</small></span>
         </div>
         <div class="header-actions">
           <button id="checkUpdateBtn" class="icon-btn-round" title="检查 GitHub 最新版本更新">🔄</button>
@@ -462,9 +462,13 @@
         <div class="setting-section">
           <div class="section-header-row">
              <div class="section-title">🔑 API 密钥管理</div>
-             <div><button id="importKeysBtn" class="btn-text-small">📥 导入</button><input type="file" id="keyFileInput" accept=".txt,.csv,.env,.json" style="display:none"></div>
+             <div><button id="importKeysBtn" class="btn-text-small">📥 导入</button><input type="file" id="keyFileInput" accept=".txt,.csv,.env,.json" style="display:none"><input type="file" id="geminiKeyFileInput" accept=".txt,.csv,.env,.json" style="display:none"></div>
           </div>
-          <div class="key-manager-box">
+          <div class="key-category-tabs" id="apiKeyCategoryTabs" role="tablist" aria-label="API 密钥分类">
+            <button type="button" class="key-cat-tab active" data-key-tab="elevenlabs" role="tab" aria-selected="true">🎙️ ElevenLabs <span id="elKeyTabCount" class="key-tab-badge">0</span></button>
+            <button type="button" class="key-cat-tab" data-key-tab="gemini" role="tab" aria-selected="false">✨ Gemini <span id="geminiKeyTabCount" class="key-tab-badge">0</span></button>
+          </div>
+          <div class="key-manager-box" id="elevenlabsKeyManagerPane">
             <div class="key-list-toolbar">
               <input id="keySearch" type="search" aria-label="搜索 API" placeholder="搜索备注(如 账号8)、尾号或异常">
               <button id="refreshKeysBtn" class="btn-text-small" title="刷新全部 API 额度">刷新额度</button>
@@ -490,6 +494,25 @@
               <input type="text" id="newKeyAlias" placeholder="备注" style="width:24%">
               <input type="password" id="newKeyVal" placeholder="API Key（不限 sk_ 前缀）">
               <button id="saveNewKeyBtn" class="btn-solid-small">添加</button>
+            </div>
+          </div>
+          <div class="key-manager-box hidden" id="geminiKeyManagerPane">
+            <div class="key-list-toolbar">
+              <input id="geminiKeySearch" type="search" aria-label="搜索 Gemini API" placeholder="搜索备注(如 Gemini1)、尾号或状态">
+              <button id="modalTestGeminiKeysBtn" class="btn-text-small" type="button" title="逐个测试所有 Gemini Key 是否可用">🧪 批量测试</button>
+              <button id="renameGeminiKeysBtn" class="btn-text-small" type="button" title="按当前顺序一键重命名为 Gemini 1、Gemini 2...">顺序重命名</button>
+              <button id="clearGeminiKeysBtn" class="btn-text-small cleanup-key-button" type="button" title="清空全部 Gemini Key">清空</button>
+            </div>
+            <div id="geminiModalStatus" class="provider-status-text" role="status"></div>
+            <div class="key-list-scrollable" id="geminiKeyListContainer"></div>
+            <div class="key-pagination">
+              <span id="geminiKeyListCount">0 个 Gemini API</span>
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="provider-link" style="font-size:11px;">🔑 获取免费 Gemini Key</a>
+            </div>
+            <div class="add-key-form">
+              <input type="text" id="newGeminiKeyAlias" placeholder="备注" style="width:24%">
+              <input type="password" id="newGeminiKeyVal" placeholder="粘贴单个或多个 Gemini Key">
+              <button id="saveNewGeminiKeyBtn" type="button" class="btn-solid-small">添加</button>
             </div>
           </div>
         </div>

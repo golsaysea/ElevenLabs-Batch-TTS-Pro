@@ -1,8 +1,7 @@
-# Release v8.2.1
+# Release v8.2.2
 
-## 修复与优化 (Fixes & Improvements)
+## 新增与优化功能 (What's New)
 
-- **🔧 修复 Google Chrome 中微软 Edge 语音连接失败问题**：
-  - 新增静态声明式规则文件 `edge-dnr-rules.json`（`declarative_net_request.rule_resources`）并补充 `declarativeNetRequestWithHostAccess` 与 `*://speech.platform.bing.com/*` 权限，插件启动瞬间即由浏览器底层自动为 `speech.platform.bing.com` 注入合规 `User-Agent` 与 `Origin` 请求头，不再依赖后台 Service Worker 唤醒时机，同时移除容易被 Chrome 拦截的 `Cookie` 头部修改项。
-  - 在 `tts-providers.js` 中改为直接调用 `chrome.declarativeNetRequest.updateSessionRules` 并新增权限自检：若覆盖文件后尚未在 `chrome://extensions/` 点击「🔄 刷新」导致新权限未生效，会给出明确中文指引提示，避免静默 403 报错；同时针对网络/代理拦截 `wss://speech.platform.bing.com` 提供细化诊断提示。
-- 包含 `v8.2.0` 全部特性：主界面三引擎切换（ElevenLabs / ✨ Google Gemini Key / 🌐 微软 Edge 免费神经语音）、可选同步导出 `.srt` 字幕（默认关闭）、多选声音分文件夹批量生成与延续序号。
+- **🗂️ 全局设置「🔑 API 密钥管理」新增 ElevenLabs / Gemini 双分类标签**：
+  - 在 ⚙️ 全局设置 -> 🔑 API 密钥管理 顶部新增 **🎙️ ElevenLabs (N)** 与 **✨ Gemini (M)** 两个分类标签页，实时显示各自密钥数量；当在 Gemini 引擎下打开设置时会自动定位到 ✨ Gemini 标签页。
+  - **✨ Gemini 分类标签完整支持**：单条添加或一次粘贴多个 Gemini Key、从 .txt/.csv/.env/.json 文件批量导入（点击右上角 📥 导入）、搜索备注/尾号（忽略空格）、点击备注改名、一键 **顺序重命名**（Gemini 1、Gemini 2...）、单条或 **🧪 批量测试** 可用性、清空/删除，以及按当前分类导出 ElevenLabs_Keys.csv / Gemini_Keys.csv；与左侧 Gemini 面板实时双向同步，并自动纳入 Config.json 完整备份与恢复。

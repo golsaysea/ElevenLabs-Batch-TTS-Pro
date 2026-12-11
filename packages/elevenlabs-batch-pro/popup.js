@@ -111,6 +111,22 @@ document.addEventListener('DOMContentLoaded', () => {
     statusBar: getEl('status'),
 
     // 设置与 Key 管理
+    apiKeyCategoryTabs: getEl('apiKeyCategoryTabs'),
+    elKeyTabCount: getEl('elKeyTabCount'),
+    geminiKeyTabCount: getEl('geminiKeyTabCount'),
+    elevenlabsKeyManagerPane: getEl('elevenlabsKeyManagerPane'),
+    geminiKeyManagerPane: getEl('geminiKeyManagerPane'),
+    geminiKeySearch: getEl('geminiKeySearch'),
+    modalTestGeminiKeysBtn: getEl('modalTestGeminiKeysBtn'),
+    renameGeminiKeysBtn: getEl('renameGeminiKeysBtn'),
+    clearGeminiKeysBtn: getEl('clearGeminiKeysBtn'),
+    geminiModalStatus: getEl('geminiModalStatus'),
+    geminiKeyList: getEl('geminiKeyListContainer'),
+    geminiKeyListCount: getEl('geminiKeyListCount'),
+    newGeminiKeyAlias: getEl('newGeminiKeyAlias'),
+    newGeminiKeyVal: getEl('newGeminiKeyVal'),
+    saveNewGeminiKeyBtn: getEl('saveNewGeminiKeyBtn'),
+    geminiKeyFileInput: getEl('geminiKeyFileInput'),
     keyList: getEl('keyListContainer'),
     keySearch: getEl('keySearch'),
     refreshKeysBtn: getEl('refreshKeysBtn'),
@@ -282,8 +298,11 @@ document.addEventListener('DOMContentLoaded', () => {
     autoVoiceSubfolder: true,
     includeVoiceInName: false,
     ttsEngine: 'elevenlabs',
+    activeKeyTab: 'elevenlabs',
     exportSrt: false,
     geminiKeys: [],
+    geminiKeyItems: [],
+    geminiKeyStatusMap: {},
     geminiModel: 'gemini-2.5-flash-preview-tts',
     geminiCategory: 'all',
     geminiStyle: 'natural',
@@ -571,7 +590,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 打开/关闭设置
   if (ui.settingsBtn) {
     ui.settingsBtn.addEventListener('click', () => {
-      renderKeyList();
+      switchApiKeyTab(state.ttsEngine === 'gemini' ? 'gemini' : 'elevenlabs');
       if (ui.settingsModal) ui.settingsModal.classList.remove('hidden');
     });
   }
@@ -613,7 +632,8 @@ document.addEventListener('DOMContentLoaded', () => {
       state.autoVoiceSubfolder = res.auto_voice_subfolder !== false;
       state.includeVoiceInName = Boolean(res.include_voice_in_name);
       state.exportSrt = Boolean(res.export_srt);
-      state.geminiKeys = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(res.gemini_api_keys || []) : [];
+      state.geminiKeyItems = normalizeGeminiKeyItems(res.gemini_api_key_items, res.gemini_api_keys);
+      state.geminiKeys = state.geminiKeyItems.map(item => item.key);
       state.geminiModel = res.gemini_tts_model === 'gemini-2.5-pro-preview-tts' ? 'gemini-2.5-pro-preview-tts' : 'gemini-2.5-flash-preview-tts';
       state.geminiCategory = ['all', 'persona', 'native', 'cloud'].includes(res.gemini_tts_category) ? res.gemini_tts_category : 'all';
       state.geminiStyle = ['natural', 'calm', 'upbeat', 'narrative', 'gentle'].includes(res.gemini_tts_style) ? res.gemini_tts_style : 'natural';
@@ -2294,13 +2314,319 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function normalizeGeminiKeyItems(rawItems, fallbackKeys = []) {
+    const seen = new Set();
+    const out = [];
+    const addEntry = (rawKey, rawAlias = '') => {
+      const parsed = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(rawKey) : [String(rawKey || '').trim()].filter(Boolean);
+      for (const k of parsed) {
+        if (!k || seen.has(k)) continue;
+        seen.add(k);
+        out.push({ alias: String(rawAlias || `Gemini ${out.length + 1}`).trim(), key: k });
+      }
+    };
+    if (Array.isArray(rawItems)) {
+      for (const item of rawItems) {
+        if (typeof item === 'string') addEntry(item);
+        else if (item && typeof item === 'object') addEntry(item.key || item.apiKey || item.api_key, item.alias || item.name || '');
+      }
+    }
+    const extra = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(fallbackKeys) : [];
+    for (const k of extra) addEntry(k);
+    return out;
+  }
+
+  function updateApiKeyTabCounts() {
+    if (ui.elKeyTabCount) ui.elKeyTabCount.textContent = String(state.keys.length);
+    if (ui.geminiKeyTabCount) ui.geminiKeyTabCount.textContent = String(state.geminiKeyItems.length);
+  }
+
+  function persistGeminiKeyItems(syncSidebarInput = true) {
+    state.geminiKeys = state.geminiKeyItems.map(item => item.key);
+    chrome.storage.local.set({
+      gemini_api_keys: state.geminiKeys,
+      gemini_api_key_items: state.geminiKeyItems
+    });
+    if (syncSidebarInput && ui.geminiKeysInput) {
+      ui.geminiKeysInput.value = state.geminiKeys.join('\n');
+    }
+    updateGeminiKeyBadge();
+    updateApiKeyTabCounts();
+    renderGeminiKeyList();
+    updateStats();
+  }
+
+  function switchApiKeyTab(tab = 'elevenlabs') {
+    const next = tab === 'gemini' ? 'gemini' : 'elevenlabs';
+    state.activeKeyTab = next;
+    if (ui.apiKeyCategoryTabs) {
+      for (const btn of ui.apiKeyCategoryTabs.querySelectorAll('.key-cat-tab')) {
+        const active = btn.dataset.keyTab === next;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', String(active));
+      }
+    }
+    if (ui.elevenlabsKeyManagerPane) ui.elevenlabsKeyManagerPane.classList.toggle('hidden', next !== 'elevenlabs');
+    if (ui.geminiKeyManagerPane) ui.geminiKeyManagerPane.classList.toggle('hidden', next !== 'gemini');
+    updateApiKeyTabCounts();
+    if (next === 'gemini') renderGeminiKeyList();
+    else renderKeyList();
+  }
+
+  function renderGeminiKeyList() {
+    if (!ui.geminiKeyList) return;
+    updateApiKeyTabCounts();
+    ui.geminiKeyList.replaceChildren();
+    const rawQuery = ui.geminiKeySearch ? ui.geminiKeySearch.value.trim().toLowerCase() : '';
+    const compactQuery = rawQuery.replace(/\s+/g, '');
+    const items = state.geminiKeyItems.map((item, idx) => ({ item, idx })).filter(({ item }) => {
+      if (!rawQuery) return true;
+      const st = state.geminiKeyStatusMap[item.key];
+      const hay = `${item.alias} ${item.key.slice(-6)} ${st ? st.message : '未测试'}`.toLowerCase();
+      return hay.includes(rawQuery) || (compactQuery && hay.replace(/\s+/g, '').includes(compactQuery));
+    });
+    if (ui.geminiKeyListCount) {
+      ui.geminiKeyListCount.textContent = rawQuery
+        ? `匹配 ${items.length} / ${state.geminiKeyItems.length} 个 Gemini API`
+        : `${state.geminiKeyItems.length} 个 Gemini API`;
+    }
+    if (ui.modalTestGeminiKeysBtn) ui.modalTestGeminiKeysBtn.disabled = state.batchRunning || !state.geminiKeyItems.length;
+    if (ui.renameGeminiKeysBtn) ui.renameGeminiKeysBtn.disabled = state.batchRunning || !state.geminiKeyItems.length;
+    if (ui.clearGeminiKeysBtn) ui.clearGeminiKeysBtn.disabled = state.batchRunning || !state.geminiKeyItems.length;
+
+    if (!items.length) {
+      const tip = document.createElement('div');
+      tip.className = 'empty-tip';
+      tip.textContent = state.geminiKeyItems.length ? '未找到匹配的 Gemini Key' : '暂无 Gemini API Key，可在下方添加或点右上角「📥 导入」';
+      ui.geminiKeyList.appendChild(tip);
+      return;
+    }
+
+    for (const { item, idx } of items) {
+      const row = document.createElement('div');
+      row.className = 'key-item';
+      const info = document.createElement('div');
+      info.className = 'key-info';
+
+      const topRow = document.createElement('div');
+      topRow.style.display = 'flex';
+      topRow.style.alignItems = 'center';
+      topRow.style.gap = '6px';
+      topRow.style.flexWrap = 'wrap';
+
+      const aliasSpan = document.createElement('span');
+      aliasSpan.className = 'key-alias';
+      aliasSpan.textContent = item.alias;
+      aliasSpan.title = '点击修改备注';
+      aliasSpan.style.cursor = 'pointer';
+      aliasSpan.addEventListener('click', () => {
+        if (state.batchRunning) return;
+        const nextAlias = prompt('修改 Gemini Key 备注：', item.alias);
+        if (nextAlias !== null && nextAlias.trim()) {
+          state.geminiKeyItems[idx].alias = nextAlias.trim();
+          persistGeminiKeyItems(false);
+        }
+      });
+
+      const codeSpan = document.createElement('span');
+      codeSpan.className = 'key-code';
+      codeSpan.textContent = window.ElevenTtsProviders ? window.ElevenTtsProviders.maskSecretKey(item.key) : `••••${item.key.slice(-4)}`;
+
+      const statusTag = document.createElement('span');
+      const st = state.geminiKeyStatusMap[item.key];
+      statusTag.className = 'quota-tag ' + (st ? (st.valid ? 'good' : 'low') : 'loading');
+      statusTag.textContent = st ? (st.valid ? '✅ 可用' : '❌ 异常') : '待测试';
+      if (st && st.message) statusTag.title = st.message;
+
+      topRow.appendChild(aliasSpan);
+      topRow.appendChild(codeSpan);
+      topRow.appendChild(statusTag);
+      info.appendChild(topRow);
+
+      if (st && !st.valid && st.message) {
+        const diag = document.createElement('div');
+        diag.className = 'quota-diagnostic';
+        diag.textContent = st.message;
+        info.appendChild(diag);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'key-actions';
+
+      const testOneBtn = document.createElement('button');
+      testOneBtn.type = 'button';
+      testOneBtn.className = 'gemini-key-test-btn';
+      testOneBtn.textContent = '🧪';
+      testOneBtn.title = '测试此 Gemini Key';
+      testOneBtn.disabled = state.batchRunning;
+      testOneBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!window.ElevenTtsProviders || state.batchRunning) return;
+        testOneBtn.disabled = true;
+        statusTag.className = 'quota-tag loading';
+        statusTag.textContent = '测试中...';
+        try {
+          const [res] = await window.ElevenTtsProviders.testGeminiKeys({ keys: [item.key], model: state.geminiModel });
+          if (res) state.geminiKeyStatusMap[item.key] = { valid: res.valid, message: res.message };
+          if (ui.geminiModalStatus && res) ui.geminiModalStatus.textContent = `${item.alias} (${res.masked}): ${res.message}`;
+        } catch (err) {
+          state.geminiKeyStatusMap[item.key] = { valid: false, message: err.message || '测试失败' };
+        } finally {
+          renderGeminiKeyList();
+        }
+      });
+
+      const delBtn = document.createElement('span');
+      delBtn.className = 'key-del';
+      delBtn.textContent = '✕';
+      delBtn.title = '删除此 Gemini Key';
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (state.batchRunning) return;
+        if (confirm(`删除 Gemini Key「${item.alias}」？`)) {
+          delete state.geminiKeyStatusMap[item.key];
+          state.geminiKeyItems.splice(idx, 1);
+          persistGeminiKeyItems(true);
+        }
+      });
+
+      actions.appendChild(testOneBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(info);
+      row.appendChild(actions);
+      ui.geminiKeyList.appendChild(row);
+    }
+  }
+
   function updateGeminiKeyBadge() {
     if (ui.geminiKeyCountBadge) ui.geminiKeyCountBadge.textContent = `${state.geminiKeys.length} 个 Key`;
+    updateApiKeyTabCounts();
     if (ui.geminiKeyDrawer && state.geminiKeys.length > 0 && !ui.geminiKeyDrawer.dataset.userOpened) {
       ui.geminiKeyDrawer.classList.add('hidden');
     } else if (ui.geminiKeyDrawer && state.geminiKeys.length === 0) {
       ui.geminiKeyDrawer.classList.remove('hidden');
     }
+  }
+
+  if (ui.apiKeyCategoryTabs) {
+    ui.apiKeyCategoryTabs.addEventListener('click', (e) => {
+      const tab = e.target.closest('.key-cat-tab');
+      if (!tab) return;
+      switchApiKeyTab(tab.dataset.keyTab);
+    });
+  }
+  if (ui.geminiKeySearch) {
+    ui.geminiKeySearch.addEventListener('input', renderGeminiKeyList);
+  }
+  if (ui.saveNewGeminiKeyBtn) {
+    const addGeminiKeyFromModal = () => {
+      if (state.batchRunning) return;
+      const raw = ui.newGeminiKeyVal ? ui.newGeminiKeyVal.value.trim() : '';
+      const parsed = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(raw) : [];
+      if (!parsed.length) return showError('未识别到有效的 Gemini API Key（通常以 AIza 开头）。');
+      const baseAlias = ui.newGeminiKeyAlias ? ui.newGeminiKeyAlias.value.trim() : '';
+      let added = 0;
+      let skipped = 0;
+      parsed.forEach((k, i) => {
+        if (state.geminiKeyItems.some(x => x.key === k)) { skipped++; return; }
+        const alias = baseAlias
+          ? (parsed.length > 1 ? `${baseAlias} ${i + 1}` : baseAlias)
+          : `Gemini ${state.geminiKeyItems.length + 1}`;
+        state.geminiKeyItems.push({ alias, key: k });
+        added++;
+      });
+      if (ui.newGeminiKeyAlias) ui.newGeminiKeyAlias.value = '';
+      if (ui.newGeminiKeyVal) ui.newGeminiKeyVal.value = '';
+      persistGeminiKeyItems(true);
+      const msg = added
+        ? `✅ 已添加 ${added} 个 Gemini Key${skipped ? `（跳过重复 ${skipped} 个）` : ''}`
+        : '该 Gemini Key 已存在，无需重复添加';
+      if (ui.geminiModalStatus) ui.geminiModalStatus.textContent = msg;
+      setStatus(msg);
+    };
+    ui.saveNewGeminiKeyBtn.addEventListener('click', addGeminiKeyFromModal);
+    if (ui.newGeminiKeyVal) {
+      ui.newGeminiKeyVal.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); addGeminiKeyFromModal(); }
+      });
+    }
+  }
+  if (ui.renameGeminiKeysBtn) {
+    ui.renameGeminiKeysBtn.addEventListener('click', () => {
+      if (state.batchRunning || !state.geminiKeyItems.length) return;
+      state.geminiKeyItems.forEach((item, idx) => { item.alias = `Gemini ${idx + 1}`; });
+      persistGeminiKeyItems(false);
+      if (ui.geminiModalStatus) ui.geminiModalStatus.textContent = `✅ 已按顺序重命名 ${state.geminiKeyItems.length} 个 Gemini Key`;
+    });
+  }
+  if (ui.clearGeminiKeysBtn) {
+    ui.clearGeminiKeysBtn.addEventListener('click', () => {
+      if (state.batchRunning || !state.geminiKeyItems.length) return;
+      if (!confirm(`确认清空全部 ${state.geminiKeyItems.length} 个 Gemini API Key？`)) return;
+      state.geminiKeyItems = [];
+      state.geminiKeyStatusMap = {};
+      persistGeminiKeyItems(true);
+      if (ui.geminiModalStatus) ui.geminiModalStatus.textContent = '已清空全部 Gemini Key';
+    });
+  }
+  if (ui.modalTestGeminiKeysBtn) {
+    ui.modalTestGeminiKeysBtn.addEventListener('click', async () => {
+      if (!window.ElevenTtsProviders || state.batchRunning || !state.geminiKeyItems.length) return;
+      ui.modalTestGeminiKeysBtn.disabled = true;
+      if (ui.geminiModalStatus) ui.geminiModalStatus.textContent = `⏳ 正在测试 ${state.geminiKeyItems.length} 个 Gemini Key...`;
+      try {
+        const results = await window.ElevenTtsProviders.testGeminiKeys({ keys: state.geminiKeys, model: state.geminiModel });
+        for (const r of results) {
+          state.geminiKeyStatusMap[r.key] = { valid: r.valid, message: r.message };
+        }
+        const okCount = results.filter(r => r.valid).length;
+        if (ui.geminiModalStatus) ui.geminiModalStatus.textContent = `🧪 测试完成：${okCount}/${results.length} 个可用`;
+        setStatus(`Gemini Key 测试完成：${okCount}/${results.length} 可用`, okCount ? undefined : 'error');
+      } catch (err) {
+        if (ui.geminiModalStatus) ui.geminiModalStatus.textContent = `❌ ${err.message}`;
+      } finally {
+        ui.modalTestGeminiKeysBtn.disabled = false;
+        renderGeminiKeyList();
+      }
+    });
+  }
+  if (ui.geminiKeyFileInput) {
+    ui.geminiKeyFileInput.addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const text = await f.text();
+        let imported = [];
+        if (f.name.toLowerCase().endsWith('.json')) {
+          const data = JSON.parse(text.replace(/^\uFEFF/, ''));
+          const arr = Array.isArray(data) ? data : (data.gemini_api_key_items || data.gemini_api_keys || data.tts_keys || data.keys || [data]);
+          imported = normalizeGeminiKeyItems(arr);
+        } else {
+          const lines = text.split(/\r\n|\n/).map(l => l.trim()).filter(Boolean);
+          for (const line of lines) {
+            const cells = parseCsvLine(line);
+            const parsed = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(line) : [];
+            if (!parsed.length) continue;
+            const aliasCell = cells.length >= 2 && !parsed.includes(cells[0]) ? cells[0] : '';
+            for (const k of parsed) imported.push({ alias: aliasCell, key: k });
+          }
+        }
+        let added = 0;
+        let skipped = 0;
+        for (const entry of imported) {
+          if (state.geminiKeyItems.some(x => x.key === entry.key)) { skipped++; continue; }
+          state.geminiKeyItems.push({ alias: entry.alias || `Gemini ${state.geminiKeyItems.length + 1}`, key: entry.key });
+          added++;
+        }
+        persistGeminiKeyItems(true);
+        const msg = `✅ Gemini Key 导入完成：新增 ${added} 个${skipped ? `，跳过重复 ${skipped} 个` : ''}`;
+        if (ui.geminiModalStatus) ui.geminiModalStatus.textContent = msg;
+        setStatus(msg);
+      } catch (err) {
+        showError('导入 Gemini Key 文件失败：' + (err.message || '格式错误'));
+      }
+      e.target.value = '';
+    });
   }
 
   function getActiveExternalVoiceItems() {
@@ -2463,14 +2789,12 @@ document.addEventListener('DOMContentLoaded', () => {
   if (ui.saveGeminiKeysBtn && ui.geminiKeysInput) {
     ui.saveGeminiKeysBtn.addEventListener('click', () => {
       const parsed = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(ui.geminiKeysInput.value) : [];
-      state.geminiKeys = parsed;
-      chrome.storage.local.set({ gemini_api_keys: parsed });
-      ui.geminiKeysInput.value = parsed.join('\n');
+      const aliasMap = new Map(state.geminiKeyItems.map(item => [item.key, item.alias]));
+      state.geminiKeyItems = parsed.map((k, idx) => ({ alias: aliasMap.get(k) || `Gemini ${idx + 1}`, key: k }));
       if (ui.geminiKeyDrawer) delete ui.geminiKeyDrawer.dataset.userOpened;
-      updateGeminiKeyBadge();
+      persistGeminiKeyItems(true);
       if (ui.geminiKeyTestStatus) ui.geminiKeyTestStatus.textContent = parsed.length ? `✅ 已保存 ${parsed.length} 个 Gemini Key` : '已清空 Gemini Keys';
       setStatus(parsed.length ? `✅ 已保存 ${parsed.length} 个 Gemini API Key` : '已清空 Gemini API Key');
-      updateStats();
     });
   }
   if (ui.testGeminiKeysBtn) {
@@ -2478,17 +2802,19 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!window.ElevenTtsProviders) return;
       const parsed = window.ElevenTtsProviders.parseGeminiKeys(ui.geminiKeysInput ? ui.geminiKeysInput.value : state.geminiKeys);
       if (!parsed.length) return showError('请先粘贴至少 1 个 Gemini API Key。');
-      state.geminiKeys = parsed;
-      chrome.storage.local.set({ gemini_api_keys: parsed });
-      updateGeminiKeyBadge();
+      const aliasMap = new Map(state.geminiKeyItems.map(item => [item.key, item.alias]));
+      state.geminiKeyItems = parsed.map((k, idx) => ({ alias: aliasMap.get(k) || `Gemini ${idx + 1}`, key: k }));
+      persistGeminiKeyItems(false);
       ui.testGeminiKeysBtn.disabled = true;
       if (ui.geminiKeyTestStatus) ui.geminiKeyTestStatus.textContent = `⏳ 正在测试 ${parsed.length} 个 Gemini Key...`;
       try {
         const res = await window.ElevenTtsProviders.testGeminiKeys({ keys: parsed, model: state.geminiModel });
+        for (const r of res) state.geminiKeyStatusMap[r.key] = { valid: r.valid, message: r.message };
         const okCount = res.filter(r => r.valid).length;
         if (ui.geminiKeyTestStatus) {
           ui.geminiKeyTestStatus.textContent = res.map(r => `${r.masked}: ${r.message}`).join('\n');
         }
+        renderGeminiKeyList();
         setStatus(`Gemini Key 测试完成：${okCount}/${res.length} 可用`, okCount ? undefined : 'error');
       } catch (err) {
         if (ui.geminiKeyTestStatus) ui.geminiKeyTestStatus.textContent = `❌ ${err.message}`;
@@ -3206,7 +3532,8 @@ document.addEventListener('DOMContentLoaded', () => {
     ui.refreshKeysBtn.disabled = busy;
     ui.scanVoicePoolBtn.disabled = busy || voiceScans.size > 0 || !getPoolKeys().length;
     ui.scanVoiceLibrariesBtn.disabled = busy || Boolean(libraryScan) || !getPoolKeys().length;
-    ui.refresh.disabled = busy || Boolean(libraryScan) || !getPoolKeys().length;
+    ui.refresh.disabled = busy || (state.ttsEngine === 'elevenlabs' && (Boolean(libraryScan) || !getPoolKeys().length));
+    updateApiKeyTabCounts();
     ui.keyList.setAttribute('aria-busy', String(state.keyMaintenance));
   }
 
@@ -3688,15 +4015,17 @@ document.addEventListener('DOMContentLoaded', () => {
   // 导出 CSV
   if (ui.exportCsvBtn) {
     ui.exportCsvBtn.addEventListener('click', () => {
-      if (state.keys.length === 0) return alert('无数据');
+      const isGemini = state.activeKeyTab === 'gemini';
+      const source = isGemini ? state.geminiKeyItems : state.keys;
+      if (source.length === 0) return alert('无数据');
       let c = "\uFEFF备注名,API_Key\n";
-      state.keys.forEach(k => {
+      source.forEach(k => {
         const a = '"' + String(k.alias).replace(/"/g, '""') + '"';
         const key = '"' + String(k.key).replace(/"/g, '""') + '"';
         c += a + ',' + key + '\n';
       });
       const b = new Blob([c], { type: 'text/csv;charset=utf-8;' });
-      chrome.downloads.download({ url: URL.createObjectURL(b), filename: `ElevenLabs_Keys.csv`, saveAs: true });
+      chrome.downloads.download({ url: URL.createObjectURL(b), filename: isGemini ? `Gemini_Keys.csv` : `ElevenLabs_Keys.csv`, saveAs: true });
     });
   }
   
@@ -3790,7 +4119,10 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   
   // 批量导入 Key
-  if (ui.importKeysBtn) ui.importKeysBtn.addEventListener('click', () => ui.keyFileInput.click());
+  if (ui.importKeysBtn) ui.importKeysBtn.addEventListener('click', () => {
+    if (state.activeKeyTab === 'gemini' && ui.geminiKeyFileInput) ui.geminiKeyFileInput.click();
+    else ui.keyFileInput.click();
+  });
   if (ui.keyFileInput) ui.keyFileInput.addEventListener('change', async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try {
@@ -6323,9 +6655,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 🔄 GitHub 自动检查更新与提示下载
   const GITHUB_REPO = 'golsaysea/ElevenLabs-Batch-TTS-Pro';
-  const CURRENT_EXT_VERSION = '8.2.1';
+  const CURRENT_EXT_VERSION = '8.2.2';
   const REMOTE_MANIFEST_PATH = 'packages/elevenlabs-batch-pro/manifest.json';
-  const DEFAULT_ZIP_NAME = 'elevenlabs-batch-pro-v8.2.1.zip';
+  const DEFAULT_ZIP_NAME = 'elevenlabs-batch-pro-v8.2.2.zip';
   const checkUpdateBtn = document.getElementById('checkUpdateBtn');
   const githubUpdateBanner = document.getElementById('githubUpdateBanner');
   const githubUpdateText = document.getElementById('githubUpdateText');
