@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <title>ElevenLabs 负载均衡工坊 8.2.2</title>
+  <title>ElevenLabs 负载均衡工坊 8.2.3</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
       <div class="sidebar-header">
         <div class="brand">
           <span class="logo-icon">🎙️</span>
-          <span class="logo-text">ElevenLabs <small>负载均衡 8.2.2</small></span>
+          <span class="logo-text">ElevenLabs <small>负载均衡 8.2.3</small></span>
         </div>
         <div class="header-actions">
           <button id="checkUpdateBtn" class="icon-btn-round" title="检查 GitHub 最新版本更新">🔄</button>
@@ -36,22 +36,22 @@
 
       <div class="engine-switcher" id="ttsEngineTabs" role="tablist" aria-label="配音引擎切换">
         <button type="button" class="engine-tab active" data-engine="elevenlabs" role="tab" aria-selected="true" title="使用 ElevenLabs 多账号 API 池负载均衡生成">🎙️ ElevenLabs</button>
-        <button type="button" class="engine-tab" data-engine="gemini" role="tab" aria-selected="false" title="使用 Google Gemini API Key 生成（30原生+24人设+48 Cloud）">✨ Gemini</button>
+        <button type="button" class="engine-tab" data-engine="gemini" role="tab" aria-selected="false" title="使用 Google 免费免 Key 语音（52 语种直接生成）或免费 Gmail 领取的 Gemini 3.8 API Key（30原生+24人设+52 Cloud）">✨ Google</button>
         <button type="button" class="engine-tab" data-engine="edge" role="tab" aria-selected="false" title="使用微软 Edge 免费在线神经语音（免 Key · 原生 MP3 + SRT）">🌐 微软 Edge</button>
       </div>
 
       <div id="geminiEnginePanel" class="provider-panel hidden">
         <div class="provider-panel-head">
-          <span class="provider-badge gemini">✨ Google Gemini Key</span>
-          <span id="geminiKeyCountBadge" class="provider-meta">0 个 Key</span>
+          <span class="provider-badge gemini">✨ Google / Gemini</span>
+          <span id="geminiKeyCountBadge" class="provider-meta">免 Key 可直连 · 0 个 Key</span>
           <button type="button" id="toggleGeminiKeysBtn" class="btn-text-small">管理 Key</button>
         </div>
         <div id="geminiKeyDrawer" class="provider-drawer">
           <div class="provider-drawer-head">
-            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="provider-link">🔑 获取免费 Gemini Key</a>
-            <span class="provider-hint">每行一个，自动轮询防限流</span>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="provider-link">🔑 免费邮箱领 Gemini Key</a>
+            <span class="provider-hint">免Key音色直接用；贴Key自动生效</span>
           </div>
-          <textarea id="geminiKeysInput" class="provider-key-textarea" rows="3" placeholder="粘贴一个或多个 Google AI Studio Gemini API Key（每行一个）..."></textarea>
+          <textarea id="geminiKeysInput" class="provider-key-textarea" rows="3" placeholder="可选：粘贴免费 Gmail 获取的 Gemini API Key（AIza开头，每行一个，粘贴即自动生效）..."></textarea>
           <div class="provider-btn-row">
             <button type="button" id="saveGeminiKeysBtn" class="btn-text-small">💾 保存 Keys</button>
             <button type="button" id="testGeminiKeysBtn" class="btn-text-small">🧪 测试可用性</button>
@@ -59,19 +59,23 @@
           <div id="geminiKeyTestStatus" class="provider-status-text" aria-live="polite"></div>
         </div>
         <div class="provider-field">
-          <label for="geminiModelSelect">Gemini TTS 模型</label>
+          <label for="geminiModelSelect">Gemini TTS 模型（填 Key 时生效）</label>
           <select id="geminiModelSelect">
-            <option value="gemini-2.5-flash-preview-tts" selected>Gemini 2.5 Flash TTS (极速推荐)</option>
-            <option value="gemini-2.5-pro-preview-tts">Gemini 2.5 Pro TTS (高质量)</option>
+            <option value="gemini-3.8-flash-tts" selected>Gemini 3.8 Flash TTS (最新旗舰·免费推荐)</option>
+            <option value="gemini-3.8-flash-lite-tts">Gemini 3.8 Flash-Lite TTS (极速批量·免费)</option>
+            <option value="gemini-3.1-flash-tts-preview">Gemini 3.1 Flash TTS (预览兼容)</option>
+            <option value="gemini-2.5-flash-preview-tts">Gemini 2.5 Flash TTS (旧版兼容)</option>
+            <option value="gemini-2.5-pro-preview-tts">Gemini 2.5 Pro TTS (高质量·需付费档)</option>
           </select>
         </div>
         <div class="provider-field">
           <label for="geminiCategorySelect">音色分类筛选</label>
           <select id="geminiCategorySelect">
-            <option value="all" selected>全部音色 (24人设 + 30原生 + 52 Cloud)</option>
-            <option value="persona">🎭 精选场景人设 (24)</option>
-            <option value="native">✨ Gemini 原生音色 (30)</option>
-            <option value="cloud">☁️ Google Cloud 音色 (52)</option>
+            <option value="all" selected>全部音色 (52免Key + 24人设 + 30原生 + 52 Cloud)</option>
+            <option value="free">🌐 Google 免费免 Key (52 语种 · 直接生成)</option>
+            <option value="persona">🎭 Gemini 精选场景人设 (24 · 需免费Key)</option>
+            <option value="native">✨ Gemini 原生音色 (30 · 需免费Key)</option>
+            <option value="cloud">☁️ Google Cloud 音色 (52 · 需Key)</option>
           </select>
         </div>
         <div class="provider-field">

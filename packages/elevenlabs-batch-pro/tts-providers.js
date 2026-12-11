@@ -121,6 +121,70 @@
     { id: 'ko-KR-Neural2-C', locale: 'ko-KR', gender: 'Male', label: 'Cloud Neural2-C · 韩语沉稳男声', fallbackGemini: 'Schedar' }
   ];
 
+  const GOOGLE_TRANSLATE_VOICES = [
+    { locale: 'zh-CN', tl: 'zh-CN', label: '中文 - 普通话 (zh-CN)', shortLabel: '普通话' },
+    { locale: 'zh-TW', tl: 'zh-TW', label: '中文 - 台湾国语 (zh-TW)', shortLabel: '台湾国语' },
+    { locale: 'zh-HK', tl: 'yue', label: '中文 - 香港粤语 (zh-HK)', shortLabel: '香港粤语' },
+    { locale: 'en-US', tl: 'en-US', label: '英语 - 美国 (en-US)', shortLabel: '美式英语' },
+    { locale: 'en-GB', tl: 'en-GB', label: '英语 - 英国 (en-GB)', shortLabel: '英式英语' },
+    { locale: 'en-AU', tl: 'en-AU', label: '英语 - 澳大利亚 (en-AU)', shortLabel: '澳式英语' },
+    { locale: 'en-CA', tl: 'en-CA', label: '英语 - 加拿大 (en-CA)', shortLabel: '加式英语' },
+    { locale: 'en-IN', tl: 'en-IN', label: '英语 - 印度 (en-IN)', shortLabel: '印式英语' },
+    { locale: 'en-IE', tl: 'en-IE', label: '英语 - 爱尔兰 (en-IE)', shortLabel: '爱尔兰英语' },
+    { locale: 'en-ZA', tl: 'en-ZA', label: '英语 - 南非 (en-ZA)', shortLabel: '南非英语' },
+    { locale: 'en-NZ', tl: 'en-NZ', label: '英语 - 新西兰 (en-NZ)', shortLabel: '新西兰英语' },
+    { locale: 'en-SG', tl: 'en-SG', label: '英语 - 新加坡 (en-SG)', shortLabel: '新加坡英语' },
+    { locale: 'en-NG', tl: 'en-NG', label: '英语 - 尼日利亚 (en-NG)', shortLabel: '尼日利亚英语' },
+    { locale: 'ja-JP', tl: 'ja-JP', label: '日语 - 日本 (ja-JP)', shortLabel: '日语' },
+    { locale: 'ko-KR', tl: 'ko-KR', label: '韩语 - 韩国 (ko-KR)', shortLabel: '韩语' },
+    { locale: 'es-ES', tl: 'es-ES', label: '西班牙语 - 西班牙 (es-ES)', shortLabel: '西班牙语(欧)' },
+    { locale: 'es-MX', tl: 'es-MX', label: '西班牙语 - 墨西哥 (es-MX)', shortLabel: '西班牙语(墨)' },
+    { locale: 'es-US', tl: 'es-US', label: '西班牙语 - 美国 (es-US)', shortLabel: '西班牙语(美)' },
+    { locale: 'es-AR', tl: 'es-AR', label: '西班牙语 - 阿根廷 (es-AR)', shortLabel: '西班牙语(阿)' },
+    { locale: 'es-CO', tl: 'es-CO', label: '西班牙语 - 哥伦比亚 (es-CO)', shortLabel: '西班牙语(哥)' },
+    { locale: 'pt-BR', tl: 'pt-BR', label: '葡萄牙语 - 巴西 (pt-BR)', shortLabel: '葡萄牙语(巴)' },
+    { locale: 'pt-PT', tl: 'pt-PT', label: '葡萄牙语 - 葡萄牙 (pt-PT)', shortLabel: '葡萄牙语(葡)' },
+    { locale: 'fr-FR', tl: 'fr-FR', label: '法语 - 法国 (fr-FR)', shortLabel: '法语(法)' },
+    { locale: 'fr-CA', tl: 'fr-CA', label: '法语 - 加拿大 (fr-CA)', shortLabel: '法语(加)' },
+    { locale: 'de-DE', tl: 'de-DE', label: '德语 - 德国 (de-DE)', shortLabel: '德语' },
+    { locale: 'it-IT', tl: 'it-IT', label: '意大利语 - 意大利 (it-IT)', shortLabel: '意大利语' },
+    { locale: 'ru-RU', tl: 'ru-RU', label: '俄语 - 俄罗斯 (ru-RU)', shortLabel: '俄语' },
+    { locale: 'ar-SA', tl: 'ar', label: '阿拉伯语 (ar-SA)', shortLabel: '阿拉伯语' },
+    { locale: 'hi-IN', tl: 'hi-IN', label: '印地语 - 印度 (hi-IN)', shortLabel: '印地语' },
+    { locale: 'tl-PH', tl: 'tl', label: '菲律宾语 - 塔加洛语 (tl-PH)', shortLabel: '菲律宾语' },
+    { locale: 'id-ID', tl: 'id-ID', label: '印尼语 - 印度尼西亚 (id-ID)', shortLabel: '印尼语' },
+    { locale: 'ms-MY', tl: 'ms', label: '马来语 - 马来西亚 (ms-MY)', shortLabel: '马来语' },
+    { locale: 'vi-VN', tl: 'vi-VN', label: '越南语 - 越南 (vi-VN)', shortLabel: '越南语' },
+    { locale: 'th-TH', tl: 'th-TH', label: '泰语 - 泰国 (th-TH)', shortLabel: '泰语' },
+    { locale: 'tr-TR', tl: 'tr-TR', label: '土耳其语 - 土耳其 (tr-TR)', shortLabel: '土耳其语' },
+    { locale: 'pl-PL', tl: 'pl-PL', label: '波兰语 - 波兰 (pl-PL)', shortLabel: '波兰语' },
+    { locale: 'nl-NL', tl: 'nl-NL', label: '荷兰语 - 荷兰 (nl-NL)', shortLabel: '荷兰语' },
+    { locale: 'uk-UA', tl: 'uk', label: '乌克兰语 - 乌克兰 (uk-UA)', shortLabel: '乌克兰语' },
+    { locale: 'el-GR', tl: 'el', label: '希腊语 - 希腊 (el-GR)', shortLabel: '希腊语' },
+    { locale: 'cs-CZ', tl: 'cs', label: '捷克语 - 捷克 (cs-CZ)', shortLabel: '捷克语' },
+    { locale: 'sv-SE', tl: 'sv', label: '瑞典语 - 瑞典 (sv-SE)', shortLabel: '瑞典语' },
+    { locale: 'da-DK', tl: 'da', label: '丹麦语 - 丹麦 (da-DK)', shortLabel: '丹麦语' },
+    { locale: 'fi-FI', tl: 'fi', label: '芬兰语 - 芬兰 (fi-FI)', shortLabel: '芬兰语' },
+    { locale: 'nb-NO', tl: 'no', label: '挪威语 - 挪威 (nb-NO)', shortLabel: '挪威语' },
+    { locale: 'he-IL', tl: 'iw', label: '希伯来语 - 以色列 (he-IL)', shortLabel: '希伯来语' },
+    { locale: 'hu-HU', tl: 'hu', label: '匈牙利语 - 匈牙利 (hu-HU)', shortLabel: '匈牙利语' },
+    { locale: 'ro-RO', tl: 'ro', label: '罗马尼亚语 - 罗马尼亚 (ro-RO)', shortLabel: '罗马尼亚语' },
+    { locale: 'bn-IN', tl: 'bn', label: '孟加拉语 (bn-IN)', shortLabel: '孟加拉语' },
+    { locale: 'ta-IN', tl: 'ta', label: '泰米尔语 (ta-IN)', shortLabel: '泰米尔语' },
+    { locale: 'te-IN', tl: 'te', label: '泰卢固语 (te-IN)', shortLabel: '泰卢固语' },
+    { locale: 'ur-PK', tl: 'ur', label: '乌尔都语 (ur-PK)', shortLabel: '乌尔都语' },
+    { locale: 'sw-KE', tl: 'sw', label: '斯瓦希里语 (sw-KE)', shortLabel: '斯瓦希里语' }
+  ];
+
+  const DEFAULT_GEMINI_TTS_MODEL = 'gemini-3.8-flash-tts';
+  const GEMINI_TTS_MODELS = [
+    'gemini-3.8-flash-tts',
+    'gemini-3.8-flash-lite-tts',
+    'gemini-3.1-flash-tts-preview',
+    'gemini-2.5-flash-preview-tts',
+    'gemini-2.5-pro-preview-tts'
+  ];
+
   const GEMINI_STYLE_PROMPTS = {
     natural: '',
     calm: 'Say in a calm, warm, reverent tone: ',
@@ -129,8 +193,26 @@
     gentle: 'Say in a soft, gentle, comforting tone: '
   };
 
+  function isKeylessGoogleVoice(voiceId) {
+    return String(voiceId || '').trim().startsWith('gtrans:');
+  }
+
   function buildGeminiVoiceCatalog() {
     const out = [];
+    for (const tv of GOOGLE_TRANSLATE_VOICES) {
+      out.push({
+        id: `gtrans:${tv.locale}`,
+        shortName: tv.locale,
+        name: `Google免费_${tv.shortLabel}`,
+        displayName: `🌐 免Key直连 · ${tv.label}`,
+        group: 'free',
+        gender: 'Neutral',
+        locale: tv.locale,
+        tl: tv.tl,
+        requiresKey: false,
+        prompt: ''
+      });
+    }
     for (const p of GEMINI_PERSONA_VOICES) {
       out.push({
         id: `gemini:${p.id}`,
@@ -141,6 +223,7 @@
         gender: p.Gender,
         locale: 'multi',
         baseVoice: p.baseVoice,
+        requiresKey: true,
         prompt: p.prompt
       });
     }
@@ -154,6 +237,7 @@
         gender: v.Gender,
         locale: 'multi',
         baseVoice: v.ShortName,
+        requiresKey: true,
         prompt: ''
       });
     }
@@ -167,6 +251,7 @@
         gender: c.gender,
         locale: c.locale,
         fallbackGemini: c.fallbackGemini,
+        requiresKey: true,
         prompt: ''
       });
     }
@@ -326,7 +411,7 @@
 
   function buildGeminiEndpoint(apiKey, modelId) {
     const key = String(apiKey || '').trim();
-    const safeModel = encodeURIComponent(modelId || 'gemini-2.5-flash-preview-tts');
+    const safeModel = encodeURIComponent(modelId || DEFAULT_GEMINI_TTS_MODEL);
     if (key.startsWith('AIza')) {
       return {
         url: `https://generativelanguage.googleapis.com/v1beta/models/${safeModel}:generateContent`,
@@ -345,85 +430,276 @@
     };
   }
 
+  function resolveGeminiModelChain(model) {
+    const clean = String(model || '').trim();
+    if (clean === 'gemini-3.8-flash-lite-tts') {
+      return ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'];
+    }
+    if (clean === 'gemini-3.1-flash-tts-preview') {
+      return ['gemini-3.1-flash-tts-preview', 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-2.5-flash-preview-tts'];
+    }
+    if (clean === 'gemini-2.5-flash-preview-tts') {
+      return ['gemini-2.5-flash-preview-tts', 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
+    }
+    if (clean === 'gemini-2.5-pro-preview-tts') {
+      return ['gemini-2.5-pro-preview-tts', 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-2.5-flash-preview-tts'];
+    }
+    return ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'];
+  }
+
+  function isGeminiKeyFatalError(err) {
+    if (!err) return false;
+    const status = Number(err.status || 0);
+    const msg = String(err.message || '').toLowerCase();
+    if (status === 401) return true;
+    if (status === 400 && (msg.includes('api key') || msg.includes('api_key_invalid'))) return true;
+    if (status === 403 && (msg.includes('api key') || msg.includes('permission') || msg.includes('location') || msg.includes('region'))) return true;
+    return false;
+  }
+
+  function formatGeminiFriendlyError(err) {
+    const raw = redactSecrets(err?.message || '请检查 Gemini API Key 或网络');
+    const status = Number(err?.status || 0);
+    const lower = raw.toLowerCase();
+    if (status === 429 || lower.includes('resource_exhausted') || lower.includes('quota') || lower.includes('limit: 0')) {
+      return `Gemini 免费 Key 配额受限/已达上限（免费版每个项目约 3 次/分、10 次/天；或当前代理地区不支持）。建议换不同谷歌邮箱的免费 Key、切欧美/日新节点，或直接改选「🌐 免Key直连」音色。原始信息：${raw.slice(0, 140)}`;
+    }
+    if (status === 400 && (lower.includes('api key') || lower.includes('api_key_invalid'))) {
+      return `Gemini API Key 无效，请检查是否复制完整（以 AIza 开头）。原始信息：${raw.slice(0, 120)}`;
+    }
+    if (status === 403 && (lower.includes('location') || lower.includes('region') || lower.includes('country'))) {
+      return `当前网络地区暂不支持 Gemini API，请切换至美国/日本/新加坡等节点，或直接改选「🌐 免Key直连」音色。原始信息：${raw.slice(0, 120)}`;
+    }
+    return raw;
+  }
+
+  function splitTextForGoogleTranslate(text, maxChars = 180) {
+    const clean = String(text || '').replace(/\r\n?/g, '\n').trim();
+    if (!clean) return [];
+    const lenOf = s => Array.from(s).length;
+    if (lenOf(clean) <= maxChars) return [clean];
+
+    const out = [];
+    const pushPiece = (piece) => {
+      const p = String(piece || '').trim();
+      if (!p) return;
+      if (lenOf(p) <= maxChars) {
+        out.push(p);
+        return;
+      }
+      // Split by clause punctuation or whitespace, then hard slice
+      const subParts = p.split(/(?<=[，,、：:;\s])\s*/).filter(Boolean);
+      let buf = '';
+      for (const part of subParts) {
+        if (lenOf(part) > maxChars) {
+          if (buf.trim()) { out.push(buf.trim()); buf = ''; }
+          const chars = Array.from(part);
+          for (let i = 0; i < chars.length; i += maxChars) {
+            const slice = chars.slice(i, i + maxChars).join('').trim();
+            if (slice) out.push(slice);
+          }
+          continue;
+        }
+        const cand = buf ? `${buf}${/^[A-Za-z0-9]/.test(part) && /[A-Za-z0-9]$/.test(buf) ? ' ' : ''}${part}` : part;
+        if (lenOf(cand) <= maxChars) {
+          buf = cand;
+        } else {
+          if (buf.trim()) out.push(buf.trim());
+          buf = part;
+        }
+      }
+      if (buf.trim()) out.push(buf.trim());
+    };
+
+    const sentences = clean.split(/(?<=[。！？!?；;\n])\s*/).filter(Boolean);
+    let current = '';
+    for (const s of sentences) {
+      if (lenOf(s) > maxChars) {
+        if (current.trim()) { out.push(current.trim()); current = ''; }
+        pushPiece(s);
+        continue;
+      }
+      const cand = current ? `${current} ${s}` : s;
+      if (lenOf(cand) <= maxChars) {
+        current = cand;
+      } else {
+        if (current.trim()) out.push(current.trim());
+        current = s;
+      }
+    }
+    if (current.trim()) out.push(current.trim());
+    return out;
+  }
+
+  function stripLeadingId3v2(u8) {
+    if (!u8 || u8.byteLength < 10) return u8;
+    if (u8[0] === 0x49 && u8[1] === 0x44 && u8[2] === 0x33) {
+      const size = ((u8[6] & 0x7f) << 21) | ((u8[7] & 0x7f) << 14) | ((u8[8] & 0x7f) << 7) | (u8[9] & 0x7f);
+      const offset = 10 + size;
+      if (offset < u8.byteLength) return u8.subarray(offset);
+    }
+    return u8;
+  }
+
+  async function synthesizeGoogleTranslate({ text, voiceId = 'gtrans:zh-CN', signal, fetchImpl }) {
+    const cleanText = String(text || '').trim();
+    if (!cleanText) throw new Error('配音文案不能为空');
+    const doFetch = fetchImpl || fetch;
+    const rawLocale = String(voiceId || 'gtrans:zh-CN').replace(/^gtrans:/, '').split(':')[0].trim() || 'zh-CN';
+    const entry = GOOGLE_TRANSLATE_VOICES.find(v => v.locale.toLowerCase() === rawLocale.toLowerCase()) || {
+      locale: rawLocale,
+      tl: rawLocale,
+      shortLabel: rawLocale
+    };
+    const tl = entry.tl || entry.locale || 'zh-CN';
+    const chunks = splitTextForGoogleTranslate(cleanText, 180);
+    if (!chunks.length) throw new Error('配音文案不能为空');
+
+    const audioBuffers = [];
+    for (let i = 0; i < chunks.length; i++) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      const chunk = chunks[i];
+      const urls = [
+        `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(chunk)}&tl=${encodeURIComponent(tl)}&ttsspeed=1&client=tw-ob`,
+        `https://translate.googleapis.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(chunk)}&tl=${encodeURIComponent(tl)}&ttsspeed=1&client=gtx`
+      ];
+      let chunkBytes = null;
+      let lastErr = null;
+      for (const url of urls) {
+        try {
+          const resp = await doFetch(url, { method: 'GET', signal });
+          if (!resp.ok) {
+            lastErr = new Error(`HTTP ${resp.status}`);
+            continue;
+          }
+          const ct = String(resp.headers && typeof resp.headers.get === 'function' ? resp.headers.get('content-type') || '' : '').toLowerCase();
+          if (ct.includes('text/html')) {
+            lastErr = new Error('Google 免费接口返回验证页，请稍后重试或切换网络节点');
+            continue;
+          }
+          const ab = await resp.arrayBuffer();
+          if (ab && ab.byteLength > 0) {
+            const u8 = new Uint8Array(ab);
+            chunkBytes = i > 0 ? stripLeadingId3v2(u8) : u8;
+            break;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') throw err;
+          lastErr = err;
+        }
+      }
+      if (!chunkBytes || !chunkBytes.byteLength) {
+        throw new Error(`连接 Google 免费免 Key 语音服务失败：${lastErr?.message || '请检查网络连接，或先在 chrome://extensions/ 刷新插件权限后重试'}`);
+      }
+      audioBuffers.push(chunkBytes);
+    }
+
+    const mp3Bytes = concatUint8Arrays(audioBuffers);
+    const blob = typeof Blob === 'function' ? new Blob([mp3Bytes], { type: 'audio/mpeg' }) : null;
+    return {
+      blob,
+      bytes: mp3Bytes,
+      mimeType: 'audio/mpeg',
+      ext: 'mp3',
+      srt: buildSrtFromText(cleanText, 0),
+      voiceName: `Google免费_${entry.shortLabel || entry.locale}`,
+      usedKeyMasked: '免 Key 直连',
+      modelUsed: 'google-translate-free'
+    };
+  }
+
   async function callGeminiNativeOnce({ text, voiceName, apiKey, modelId, promptPrefix = '', signal, fetchImpl }) {
     const doFetch = fetchImpl || fetch;
-    const promptText = promptPrefix ? `${promptPrefix}${text}` : text;
-    const { url, headers } = buildGeminiEndpoint(apiKey, modelId);
-    const body = {
-      contents: [{ parts: [{ text: promptText }] }],
-      generationConfig: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: {
-              voiceName
+    const runSingle = async (prefixToUse) => {
+      const promptText = prefixToUse ? `${prefixToUse}${text}` : text;
+      const { url, headers } = buildGeminiEndpoint(apiKey, modelId);
+      const body = {
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: {
+                voiceName
+              }
             }
           }
         }
+      };
+
+      const resp = await doFetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal
+      });
+
+      if (!resp.ok) {
+        let errMsg = `HTTP ${resp.status}`;
+        try {
+          const errJson = await resp.json();
+          errMsg = errJson?.error?.message || errJson?.message || errMsg;
+        } catch (_) {
+          try {
+            const txt = await resp.text();
+            if (txt) errMsg = txt.slice(0, 180);
+          } catch (__) {}
+        }
+        const err = new Error(redactSecrets(errMsg));
+        err.status = resp.status;
+        throw err;
       }
+
+      const data = await resp.json();
+      const part = data?.candidates?.[0]?.content?.parts?.find(p => p?.inlineData?.data);
+      if (!part?.inlineData?.data) {
+        const reason = data?.candidates?.[0]?.finishReason || data?.promptFeedback?.blockReason || '';
+        const err = new Error(reason ? `Gemini TTS 未返回音频 (${reason})` : 'Gemini TTS 未返回音频数据');
+        err.noAudio = true;
+        throw err;
+      }
+
+      const rawBytes = base64ToUint8Array(part.inlineData.data);
+      const mime = String(part.inlineData.mimeType || '').toLowerCase();
+      let sampleRate = 24000;
+      const rateMatch = mime.match(/rate=(\d+)/);
+      if (rateMatch) sampleRate = parseInt(rateMatch[1], 10) || 24000;
+
+      const isRawPcm = mime.includes('pcm') || mime.includes('l16') || (!mime.includes('mp3') && !mime.includes('wav') && !mime.includes('mpeg'));
+      const finalBytes = isRawPcm ? wrapPcm16ToWav(rawBytes, sampleRate, 1, 16) : rawBytes;
+      const finalMime = isRawPcm ? 'audio/wav' : (mime.includes('wav') ? 'audio/wav' : 'audio/mpeg');
+      const ext = finalMime === 'audio/wav' ? 'wav' : 'mp3';
+      const durationSec = isRawPcm ? rawBytes.byteLength / (sampleRate * 2) : 0;
+      const blob = typeof Blob === 'function' ? new Blob([finalBytes], { type: finalMime }) : null;
+
+      return {
+        blob,
+        bytes: finalBytes,
+        mimeType: finalMime,
+        ext,
+        durationSec,
+        srt: buildSrtFromText(text, durationSec),
+        modelUsed: modelId
+      };
     };
 
-    const resp = await doFetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-      signal
-    });
-
-    if (!resp.ok) {
-      let errMsg = `HTTP ${resp.status}`;
-      try {
-        const errJson = await resp.json();
-        errMsg = errJson?.error?.message || errJson?.message || errMsg;
-      } catch (_) {
-        try {
-          const txt = await resp.text();
-          if (txt) errMsg = txt.slice(0, 180);
-        } catch (__) {}
+    try {
+      return await runSingle(promptPrefix);
+    } catch (err) {
+      if (err && err.noAudio && promptPrefix) {
+        return await runSingle('');
       }
-      const err = new Error(redactSecrets(errMsg));
-      err.status = resp.status;
       throw err;
     }
-
-    const data = await resp.json();
-    const part = data?.candidates?.[0]?.content?.parts?.find(p => p?.inlineData?.data);
-    if (!part?.inlineData?.data) {
-      const reason = data?.candidates?.[0]?.finishReason || data?.promptFeedback?.blockReason || '';
-      throw new Error(reason ? `Gemini TTS 未返回音频 (${reason})` : 'Gemini TTS 未返回音频数据');
-    }
-
-    const rawBytes = base64ToUint8Array(part.inlineData.data);
-    const mime = String(part.inlineData.mimeType || '').toLowerCase();
-    let sampleRate = 24000;
-    const rateMatch = mime.match(/rate=(\d+)/);
-    if (rateMatch) sampleRate = parseInt(rateMatch[1], 10) || 24000;
-
-    const isRawPcm = mime.includes('pcm') || mime.includes('l16') || (!mime.includes('mp3') && !mime.includes('wav') && !mime.includes('mpeg'));
-    const finalBytes = isRawPcm ? wrapPcm16ToWav(rawBytes, sampleRate, 1, 16) : rawBytes;
-    const finalMime = isRawPcm ? 'audio/wav' : (mime.includes('wav') ? 'audio/wav' : 'audio/mpeg');
-    const ext = finalMime === 'audio/wav' ? 'wav' : 'mp3';
-    const durationSec = isRawPcm ? rawBytes.byteLength / (sampleRate * 2) : 0;
-    const blob = typeof Blob === 'function' ? new Blob([finalBytes], { type: finalMime }) : null;
-
-    return {
-      blob,
-      bytes: finalBytes,
-      mimeType: finalMime,
-      ext,
-      durationSec,
-      srt: buildSrtFromText(text, durationSec),
-      modelUsed: modelId
-    };
   }
 
   let geminiKeyCursor = 0;
 
   async function synthesizeGemini({
     text,
-    voiceId = 'gemini:Kore',
+    voiceId = 'gtrans:zh-CN',
     keys = [],
-    model = 'gemini-2.5-flash-preview-tts',
+    model = DEFAULT_GEMINI_TTS_MODEL,
     style = 'natural',
     customPrompt = '',
     rate = '+0%',
@@ -432,13 +708,19 @@
   }) {
     const cleanText = String(text || '').trim();
     if (!cleanText) throw new Error('配音文案不能为空');
-    const usableKeys = parseGeminiKeys(keys);
-    if (!usableKeys.length) {
-      throw new Error('请先在左侧「Gemini TTS API Key」中填入至少一个免费的 Google AI Studio Gemini API Key');
+    const doFetch = fetchImpl || fetch;
+    const rawVoice = String(voiceId || 'gtrans:zh-CN').trim();
+
+    // 0) Free keyless Google Translate TTS (52 languages, works immediately without any API key)
+    if (isKeylessGoogleVoice(rawVoice)) {
+      return await synthesizeGoogleTranslate({ text: cleanText, voiceId: rawVoice, signal, fetchImpl: doFetch });
     }
 
-    const doFetch = fetchImpl || fetch;
-    const rawVoice = String(voiceId || 'gemini:Kore').trim();
+    const usableKeys = parseGeminiKeys(keys);
+    if (!usableKeys.length) {
+      throw new Error('当前音色需要免费的 Google AI Studio Gemini API Key（用免费 Gmail 即可领取）；也可直接改选「🌐 免Key直连」音色免 Key 生成！');
+    }
+
     const startIdx = (geminiKeyCursor++) % usableKeys.length;
     const orderedKeys = usableKeys.map((_, idx) => usableKeys[(startIdx + idx) % usableKeys.length]);
 
@@ -494,7 +776,7 @@
           if (err && err.name === 'AbortError') throw err;
         }
       }
-      // Fallback seamlessly to native Gemini 2.5 TTS
+      // Fallback seamlessly to native Gemini TTS
       return await synthesizeGemini({
         text: cleanText,
         voiceId: `gemini:${cv.fallbackGemini || 'Kore'}`,
@@ -508,7 +790,7 @@
       });
     }
 
-    // 2) Native Gemini 2.5 TTS (30 Prebuilt + 24 Curated Persona Voices)
+    // 2) Native Gemini TTS (30 Prebuilt + 24 Curated Persona Voices)
     const spec = rawVoice.startsWith('gemini:') ? rawVoice.slice('gemini:'.length) : rawVoice;
     const persona = GEMINI_PERSONA_VOICES.find(p => p.id.toLowerCase() === spec.toLowerCase());
     const targetShortName = persona ? persona.baseVoice : spec;
@@ -521,14 +803,15 @@
       ? (cleanCustom.endsWith(':') || cleanCustom.endsWith('：') ? `${cleanCustom} ` : `${cleanCustom}: `)
       : ((persona ? persona.prompt : '') || GEMINI_STYLE_PROMPTS[style] || '');
 
-    const modelsToTry = model === 'gemini-2.5-pro-preview-tts'
-      ? ['gemini-2.5-pro-preview-tts', 'gemini-2.5-flash-preview-tts']
-      : ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'];
+    const modelsToTry = resolveGeminiModelChain(model);
+    const deadKeys = new Set();
+    let bestErr = null;
 
-    let lastErr = null;
     for (const modelId of modelsToTry) {
+      let modelNotFound = false;
       for (const apiKey of orderedKeys) {
         if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+        if (deadKeys.has(apiKey)) continue;
         try {
           const res = await callGeminiNativeOnce({
             text: cleanText,
@@ -546,40 +829,58 @@
           };
         } catch (err) {
           if (err && err.name === 'AbortError') throw err;
-          lastErr = err;
-          if (err && err.status === 404) break;
+          if (!bestErr || (bestErr.status === 404 && err.status !== 404)) bestErr = err;
+          if (isGeminiKeyFatalError(err)) {
+            deadKeys.add(apiKey);
+            continue;
+          }
+          if (err && err.status === 404) {
+            modelNotFound = true;
+            break;
+          }
         }
       }
+      if (deadKeys.size >= orderedKeys.length) break;
+      if (modelNotFound) continue;
     }
 
-    throw new Error(`Google Gemini 语音合成失败：${redactSecrets(lastErr?.message || '请检查 Gemini API Key 或网络')}`);
+    throw new Error(`Google Gemini 语音合成失败：${formatGeminiFriendlyError(bestErr)}`);
   }
 
-  async function testGeminiKeys({ keys = [], model = 'gemini-2.5-flash-preview-tts', fetchImpl } = {}) {
+  async function testGeminiKeys({ keys = [], model = DEFAULT_GEMINI_TTS_MODEL, fetchImpl } = {}) {
     const usable = parseGeminiKeys(keys);
     if (!usable.length) throw new Error('请先输入至少一个 Gemini API Key');
-    const targetModel = model === 'gemini-2.5-pro-preview-tts'
-      ? 'gemini-2.5-pro-preview-tts'
-      : 'gemini-2.5-flash-preview-tts';
+    const modelsToTry = resolveGeminiModelChain(model);
     const results = [];
     for (const key of usable) {
       const masked = maskSecretKey(key);
-      try {
-        await callGeminiNativeOnce({
-          text: 'Hello, Gemini voice studio is ready.',
-          voiceName: 'Kore',
-          apiKey: key,
-          modelId: targetModel,
-          fetchImpl
-        });
-        results.push({ key, masked, valid: true, model: targetModel, message: `✅ 可用 (${targetModel})` });
-      } catch (err) {
+      let passedModel = '';
+      let lastErr = null;
+      for (const modelId of modelsToTry) {
+        try {
+          await callGeminiNativeOnce({
+            text: 'Hello, Gemini voice studio is ready.',
+            voiceName: 'Kore',
+            apiKey: key,
+            modelId,
+            fetchImpl
+          });
+          passedModel = modelId;
+          break;
+        } catch (err) {
+          if (!lastErr || (lastErr.status === 404 && err.status !== 404)) lastErr = err;
+          if (isGeminiKeyFatalError(err)) break;
+        }
+      }
+      if (passedModel) {
+        results.push({ key, masked, valid: true, model: passedModel, message: `✅ 可用 (${passedModel})` });
+      } else {
         results.push({
           key,
           masked,
           valid: false,
-          model: targetModel,
-          message: `❌ 失败：${redactSecrets(err?.message || String(err)).slice(0, 120)}`
+          model: modelsToTry[0],
+          message: `❌ 失败：${formatGeminiFriendlyError(lastErr).slice(0, 140)}`
         });
       }
     }
@@ -1176,8 +1477,14 @@
     GEMINI_VOICES,
     GEMINI_PERSONA_VOICES,
     GOOGLE_CLOUD_VOICES,
+    GOOGLE_TRANSLATE_VOICES,
+    GEMINI_TTS_MODELS,
+    DEFAULT_GEMINI_TTS_MODEL,
     GEMINI_STYLE_PROMPTS,
     EDGE_FALLBACK_VOICES,
+    isKeylessGoogleVoice,
+    resolveGeminiModelChain,
+    splitTextForGoogleTranslate,
     buildGeminiVoiceCatalog,
     parseGeminiKeys,
     maskSecretKey,
@@ -1187,6 +1494,7 @@
     formatSrtTimestampMs,
     buildSrtFromText,
     buildSrtFromMetadata,
+    synthesizeGoogleTranslate,
     synthesizeGemini,
     testGeminiKeys,
     generateSecMsGec,

@@ -303,11 +303,11 @@ document.addEventListener('DOMContentLoaded', () => {
     geminiKeys: [],
     geminiKeyItems: [],
     geminiKeyStatusMap: {},
-    geminiModel: 'gemini-2.5-flash-preview-tts',
+    geminiModel: 'gemini-3.8-flash-tts',
     geminiCategory: 'all',
     geminiStyle: 'natural',
     geminiCustomPrompt: '',
-    geminiVoice: 'gemini:Vindemiatrix_Prayer',
+    geminiVoice: 'gtrans:zh-CN',
     edgeVoices: [],
     edgeVoicesLoaded: false,
     edgeLocale: 'all',
@@ -634,11 +634,20 @@ document.addEventListener('DOMContentLoaded', () => {
       state.exportSrt = Boolean(res.export_srt);
       state.geminiKeyItems = normalizeGeminiKeyItems(res.gemini_api_key_items, res.gemini_api_keys);
       state.geminiKeys = state.geminiKeyItems.map(item => item.key);
-      state.geminiModel = res.gemini_tts_model === 'gemini-2.5-pro-preview-tts' ? 'gemini-2.5-pro-preview-tts' : 'gemini-2.5-flash-preview-tts';
-      state.geminiCategory = ['all', 'persona', 'native', 'cloud'].includes(res.gemini_tts_category) ? res.gemini_tts_category : 'all';
+      const validGeminiModels = window.ElevenTtsProviders && Array.isArray(window.ElevenTtsProviders.GEMINI_TTS_MODELS)
+        ? window.ElevenTtsProviders.GEMINI_TTS_MODELS
+        : ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'];
+      const savedGeminiModel = typeof res.gemini_tts_model === 'string' ? res.gemini_tts_model.trim() : '';
+      state.geminiModel = (savedGeminiModel && savedGeminiModel !== 'gemini-2.5-flash-preview-tts' && validGeminiModels.includes(savedGeminiModel))
+        ? savedGeminiModel
+        : 'gemini-3.8-flash-tts';
+      state.geminiCategory = ['all', 'free', 'persona', 'native', 'cloud'].includes(res.gemini_tts_category) ? res.gemini_tts_category : 'all';
       state.geminiStyle = ['natural', 'calm', 'upbeat', 'narrative', 'gentle'].includes(res.gemini_tts_style) ? res.gemini_tts_style : 'natural';
       state.geminiCustomPrompt = typeof res.gemini_tts_custom_prompt === 'string' ? res.gemini_tts_custom_prompt : '';
-      state.geminiVoice = typeof res.gemini_voice === 'string' && res.gemini_voice.trim() ? res.gemini_voice.trim() : 'gemini:Vindemiatrix_Prayer';
+      const savedGeminiVoice = typeof res.gemini_voice === 'string' && res.gemini_voice.trim() ? res.gemini_voice.trim() : '';
+      state.geminiVoice = savedGeminiVoice
+        ? (!state.geminiKeys.length && savedGeminiVoice === 'gemini:Vindemiatrix_Prayer' ? 'gtrans:zh-CN' : savedGeminiVoice)
+        : (state.geminiKeys.length ? 'gemini:Vindemiatrix_Prayer' : 'gtrans:zh-CN');
       state.edgeLocale = typeof res.edge_tts_locale === 'string' && res.edge_tts_locale.trim() ? res.edge_tts_locale.trim() : 'all';
       state.edgeRate = Number.isFinite(Number(res.edge_tts_rate)) ? Math.max(-50, Math.min(100, Number(res.edge_tts_rate))) : 0;
       state.edgePitch = Number.isFinite(Number(res.edge_tts_pitch)) ? Math.max(-50, Math.min(50, Number(res.edge_tts_pitch))) : 0;
@@ -1604,13 +1613,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const TtsProviders = window.ElevenTtsProviders;
     if (!TtsProviders) return showError('扩展音频引擎模块未加载，请刷新插件重试。');
     const engine = state.ttsEngine;
-    if (engine === 'gemini' && !state.geminiKeys.length) {
-      if (ui.geminiKeyDrawer) ui.geminiKeyDrawer.classList.remove('hidden');
-      return showError('请先在左侧「✨ Google Gemini Key」中粘贴并保存至少 1 个 Gemini API Key。');
-    }
+    if (engine === 'gemini') syncUnsavedGeminiKeysFromSidebar();
     const voiceTargets = resolveBatchVoiceTargets();
     if (!voiceTargets.length) {
       return showError(state.multiVoiceEnabled ? '请先在左侧「多选声音批量生成」中勾选至少 1 个声音。' : '请先选择一个可用声音。');
+    }
+    const needsGeminiKey = engine === 'gemini' && voiceTargets.some(t => !TtsProviders.isKeylessGoogleVoice(t.id));
+    if (needsGeminiKey && !state.geminiKeys.length) {
+      if (ui.geminiKeyDrawer) ui.geminiKeyDrawer.classList.remove('hidden');
+      return showError('当前选中的 Gemini 拟真音色需要免费 Gemini API Key（用免费 Gmail 在 Google AI Studio 领取）；若不想填 Key，可直接选择「🌐 免Key直连」音色立即生成！');
     }
     let activeDirHandle = state.linkedDirHandle || null;
     if (activeDirHandle) {
@@ -1628,8 +1639,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let multiProblemCount = 0;
     const uniqueSheetByCardId = new Map();
     const useVoiceSubfolder = Boolean(state.multiVoiceEnabled && state.autoVoiceSubfolder);
-    const engineLabel = engine === 'gemini' ? 'Gemini TTS' : '微软 Edge';
-    const defaultExt = engine === 'gemini' ? 'wav' : 'mp3';
+    const engineLabel = engine === 'gemini' ? (needsGeminiKey ? 'Gemini TTS' : 'Google 免费语音') : '微软 Edge';
+    const defaultExt = engine === 'gemini' ? (needsGeminiKey ? 'wav' : 'mp3') : 'mp3';
 
     state.pauseRequested = false;
     activePool = null;
@@ -2260,10 +2271,10 @@ document.addEventListener('DOMContentLoaded', () => {
   function resolveVoiceDisplayName(voiceSelectionId) {
     if (!voiceSelectionId) return '';
     const rawId = String(voiceSelectionId);
-    if (rawId.startsWith('gemini:') || rawId.startsWith('cloud:')) {
+    if (rawId.startsWith('gtrans:') || rawId.startsWith('gemini:') || rawId.startsWith('cloud:')) {
       const found = GEMINI_VOICE_CATALOG.find(item => item.id === rawId);
       if (found) return found.name;
-      return rawId.replace(/^(gemini|cloud):/, '');
+      return rawId.replace(/^(gtrans|gemini|cloud):/, '');
     }
     if (rawId.startsWith('edge:')) {
       const edgeList = state.edgeVoices.length
@@ -2499,13 +2510,33 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateGeminiKeyBadge() {
-    if (ui.geminiKeyCountBadge) ui.geminiKeyCountBadge.textContent = `${state.geminiKeys.length} 个 Key`;
+    if (ui.geminiKeyCountBadge) {
+      ui.geminiKeyCountBadge.textContent = state.geminiKeys.length > 0
+        ? `${state.geminiKeys.length} 个 Key`
+        : '免 Key 可直连 · 0 个 Key';
+    }
     updateApiKeyTabCounts();
     if (ui.geminiKeyDrawer && state.geminiKeys.length > 0 && !ui.geminiKeyDrawer.dataset.userOpened) {
       ui.geminiKeyDrawer.classList.add('hidden');
     } else if (ui.geminiKeyDrawer && state.geminiKeys.length === 0) {
       ui.geminiKeyDrawer.classList.remove('hidden');
     }
+  }
+
+  function syncUnsavedGeminiKeysFromSidebar(silent = true) {
+    if (!ui.geminiKeysInput || !window.ElevenTtsProviders) return false;
+    const raw = ui.geminiKeysInput.value;
+    const parsed = window.ElevenTtsProviders.parseGeminiKeys(raw);
+    const same = parsed.length === state.geminiKeys.length && parsed.every((k, i) => k === state.geminiKeys[i]);
+    if (same) return false;
+    const aliasMap = new Map(state.geminiKeyItems.map(item => [item.key, item.alias]));
+    state.geminiKeyItems = parsed.map((k, idx) => ({ alias: aliasMap.get(k) || `Gemini ${idx + 1}`, key: k }));
+    if (ui.geminiKeyDrawer) ui.geminiKeyDrawer.dataset.userOpened = '1';
+    persistGeminiKeyItems(false);
+    if (!silent && ui.geminiKeyTestStatus) {
+      ui.geminiKeyTestStatus.textContent = parsed.length ? `✅ 已自动识别 ${parsed.length} 个 Gemini Key` : '';
+    }
+    return true;
   }
 
   if (ui.apiKeyCategoryTabs) {
@@ -2689,11 +2720,19 @@ document.addEventListener('DOMContentLoaded', () => {
       empty.textContent = '无匹配声音，请清空搜索词';
       ui.voice.appendChild(empty);
     } else if (state.ttsEngine === 'gemini') {
-      const groupDefs = [
-        ['persona', '🎭 精选场景人设 (24)'],
-        ['native', '✨ Gemini 2.5 原生音色 (30)'],
-        ['cloud', '☁️ Google Cloud 音色 (52)']
-      ];
+      const groupDefs = state.geminiKeys.length > 0
+        ? [
+          ['persona', '🎭 Gemini 精选场景人设 (24 · 需免费Key)'],
+          ['native', '✨ Gemini 原生音色 (30 · 需免费Key)'],
+          ['free', '🌐 Google 免费免 Key (52 语种 · 直接生成)'],
+          ['cloud', '☁️ Google Cloud 音色 (52 · 需Key)']
+        ]
+        : [
+          ['free', '🌐 Google 免费免 Key (52 语种 · 直接生成)'],
+          ['persona', '🎭 Gemini 精选场景人设 (24 · 需免费Key)'],
+          ['native', '✨ Gemini 原生音色 (30 · 需免费Key)'],
+          ['cloud', '☁️ Google Cloud 音色 (52 · 需Key)']
+        ];
       for (const [key, label] of groupDefs) {
         const subset = visible.filter(v => v.group === key);
         if (!subset.length) continue;
@@ -2775,7 +2814,7 @@ document.addEventListener('DOMContentLoaded', () => {
       stopActivePreview();
       state.ttsEngine = next;
       applyEngineUI(true);
-      const label = next === 'gemini' ? 'Google Gemini Key' : next === 'edge' ? '微软 Edge 免费神经语音' : 'ElevenLabs 负载均衡池';
+      const label = next === 'gemini' ? 'Google 免费免 Key / Gemini' : next === 'edge' ? '微软 Edge 免费神经语音' : 'ElevenLabs 负载均衡池';
       setStatus(`✅ 已切换配音引擎：${label}`);
     });
   }
@@ -2786,6 +2825,17 @@ document.addEventListener('DOMContentLoaded', () => {
       ui.geminiKeyDrawer.dataset.userOpened = opening ? '1' : '';
     });
   }
+  if (ui.geminiKeysInput) {
+    let geminiInputTimer = null;
+    ui.geminiKeysInput.addEventListener('input', () => {
+      clearTimeout(geminiInputTimer);
+      geminiInputTimer = setTimeout(() => {
+        if (syncUnsavedGeminiKeysFromSidebar(false) && state.ttsEngine === 'gemini') {
+          renderExternalEngineVoices();
+        }
+      }, 220);
+    });
+  }
   if (ui.saveGeminiKeysBtn && ui.geminiKeysInput) {
     ui.saveGeminiKeysBtn.addEventListener('click', () => {
       const parsed = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(ui.geminiKeysInput.value) : [];
@@ -2793,6 +2843,7 @@ document.addEventListener('DOMContentLoaded', () => {
       state.geminiKeyItems = parsed.map((k, idx) => ({ alias: aliasMap.get(k) || `Gemini ${idx + 1}`, key: k }));
       if (ui.geminiKeyDrawer) delete ui.geminiKeyDrawer.dataset.userOpened;
       persistGeminiKeyItems(true);
+      if (state.ttsEngine === 'gemini') renderExternalEngineVoices();
       if (ui.geminiKeyTestStatus) ui.geminiKeyTestStatus.textContent = parsed.length ? `✅ 已保存 ${parsed.length} 个 Gemini Key` : '已清空 Gemini Keys';
       setStatus(parsed.length ? `✅ 已保存 ${parsed.length} 个 Gemini API Key` : '已清空 Gemini API Key');
     });
@@ -3158,9 +3209,9 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (state.ttsEngine === 'gemini') {
       items = getActiveExternalVoiceItems().map(v => ({
         id: v.id,
-        name: v.displayName.replace(/^[🎭✨☁️]\s*/, ''),
+        name: v.displayName.replace(/^[🌐🎭✨☁️]\s*/, ''),
         category: v.group === 'persona' ? 'persona' : 'premade',
-        meta: v.group === 'persona' ? '人设' : v.group === 'cloud' ? 'Cloud' : '原生'
+        meta: v.group === 'free' ? '免Key' : v.group === 'persona' ? '人设' : v.group === 'cloud' ? 'Cloud' : '原生'
       }));
     } else {
       items = getActiveExternalVoiceItems().map(v => ({
@@ -4355,12 +4406,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (state.ttsEngine === 'gemini' || state.ttsEngine === 'edge') {
       const TtsProviders = window.ElevenTtsProviders;
       if (!TtsProviders) return showError('扩展音频引擎模块未加载，请刷新插件重试。');
-      if (state.ttsEngine === 'gemini' && !state.geminiKeys.length) {
-        if (ui.geminiKeyDrawer) ui.geminiKeyDrawer.classList.remove('hidden');
-        return showError('请先填入至少 1 个 Gemini API Key 后再试听。');
-      }
+      if (state.ttsEngine === 'gemini') syncUnsavedGeminiKeysFromSidebar();
       const voice = selectedVoiceId();
       if (!voice) return showError('请先选择一个声音。');
+      const isKeylessGoogle = state.ttsEngine === 'gemini' && TtsProviders.isKeylessGoogleVoice(voice);
+      if (state.ttsEngine === 'gemini' && !isKeylessGoogle && !state.geminiKeys.length) {
+        if (ui.geminiKeyDrawer) ui.geminiKeyDrawer.classList.remove('hidden');
+        return showError('当前选中的 Gemini 拟真音色需要免费 Gemini API Key；若不想填 Key，可改选「🌐 免Key直连」音色直接试听！');
+      }
       const signature = buildPreviewSignature(firstSentence);
       if (card.previewCache && card.previewCache.key === signature && card.previewCache.blob) {
         await playPreviewBlob(card, card.previewCache.blob, firstSentence, card.previewCache.account, true);
@@ -4371,7 +4424,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (btn) { btn.disabled = true; btn.textContent = '⏳ 合成中'; }
       updateStats();
       try {
-        setStatus(`🎧 正在合成首句试听 (${state.ttsEngine === 'gemini' ? 'Gemini' : '微软 Edge'})：${firstSentence}`);
+        setStatus(`🎧 正在合成首句试听 (${state.ttsEngine === 'gemini' ? (isKeylessGoogle ? 'Google 免费免Key' : 'Gemini') : '微软 Edge'})：${firstSentence}`);
         const res = state.ttsEngine === 'gemini'
           ? await TtsProviders.synthesizeGemini({
             text: firstSentence,
@@ -4387,7 +4440,7 @@ document.addEventListener('DOMContentLoaded', () => {
             rate: state.edgeRate,
             pitch: state.edgePitch
           });
-        const label = state.ttsEngine === 'gemini' ? 'Gemini TTS' : '微软 Edge';
+        const label = state.ttsEngine === 'gemini' ? (isKeylessGoogle ? 'Google 免费语音' : 'Gemini TTS') : '微软 Edge';
         card.previewCache = { key: signature, blob: res.blob, account: label };
         await playPreviewBlob(card, res.blob, firstSentence, label, false);
       } catch (err) {
@@ -4630,7 +4683,8 @@ document.addEventListener('DOMContentLoaded', () => {
         previewBtn.textContent = '🔊 试听首句';
         previewBtn.classList.remove('playing');
       }
-      const hasPreviewCreds = state.ttsEngine === 'edge'
+      const isKeylessPreview = state.ttsEngine === 'gemini' && Boolean(window.ElevenTtsProviders?.isKeylessGoogleVoice?.(selectedVoiceId()));
+      const hasPreviewCreds = state.ttsEngine === 'edge' || isKeylessPreview
         ? true
         : state.ttsEngine === 'gemini'
           ? state.geminiKeys.length > 0
@@ -4864,21 +4918,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const readyCards = cards.filter(card => card.querySelector('textarea').value.trim() && ['pending', 'failed'].includes(card.dataset.status));
     const ready = readyCards.length > 0;
     const summary = state.poolSummary;
+    const multiTargets = state.multiVoiceEnabled ? getActiveMultiVoiceTargets() : [];
+    const isKeylessGemini = state.ttsEngine === 'gemini' && (
+      state.multiVoiceEnabled
+        ? (multiTargets.length > 0 && multiTargets.every(t => Boolean(window.ElevenTtsProviders?.isKeylessGoogleVoice?.(t.id))))
+        : Boolean(window.ElevenTtsProviders?.isKeylessGoogleVoice?.(selectedVoiceId()))
+    );
     if (state.ttsEngine === 'gemini') {
-      ui.remainChars.textContent = `✨ Gemini Key 池: ${state.geminiKeys.length} 个`;
+      ui.remainChars.textContent = isKeylessGemini
+        ? (state.geminiKeys.length > 0 ? `🌐 Google 免Key直连 · ${state.geminiKeys.length} 个 Gemini Key` : '🌐 Google 免费语音 · 免 Key 直连')
+        : `✨ Gemini Key 池: ${state.geminiKeys.length} 个`;
     } else if (state.ttsEngine === 'edge') {
       ui.remainChars.textContent = '🌐 微软 Edge · 免费免 Key';
     } else if (summary) {
       ui.remainChars.textContent = `综合额度: ${ui.quotaDisplay.textContent} credits`;
     }
-    const multiTargets = state.multiVoiceEnabled ? getActiveMultiVoiceTargets() : [];
-    const hasEngineCredentials = state.ttsEngine === 'edge'
+    const hasEngineCredentials = state.ttsEngine === 'edge' || isKeylessGemini
       ? true
       : state.ttsEngine === 'gemini'
         ? state.geminiKeys.length > 0
         : getPoolKeys().length > 0;
     const singleBtnText = state.ttsEngine === 'gemini'
-      ? '✨ Gemini 批量生成'
+      ? (isKeylessGemini ? '🌐 Google 免费批量生成' : (state.geminiKeys.length > 0 ? '✨ Gemini 批量生成' : '请填免费 Gemini Key 或选🌐免Key音色'))
       : state.ttsEngine === 'edge'
         ? '🌐 微软语音批量生成'
         : '开始自动生成';
@@ -6655,9 +6716,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 🔄 GitHub 自动检查更新与提示下载
   const GITHUB_REPO = 'golsaysea/ElevenLabs-Batch-TTS-Pro';
-  const CURRENT_EXT_VERSION = '8.2.2';
+  const CURRENT_EXT_VERSION = '8.2.3';
   const REMOTE_MANIFEST_PATH = 'packages/elevenlabs-batch-pro/manifest.json';
-  const DEFAULT_ZIP_NAME = 'elevenlabs-batch-pro-v8.2.2.zip';
+  const DEFAULT_ZIP_NAME = 'elevenlabs-batch-pro-v8.2.3.zip';
   const checkUpdateBtn = document.getElementById('checkUpdateBtn');
   const githubUpdateBanner = document.getElementById('githubUpdateBanner');
   const githubUpdateText = document.getElementById('githubUpdateText');

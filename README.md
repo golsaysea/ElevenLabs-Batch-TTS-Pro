@@ -4,13 +4,15 @@ Chrome Manifest V3 扩展程序：支持 ElevenLabs 批量语音合成 (TTS)、*
 
 ## 包含版本 (Packages)
 
-- `packages/elevenlabs-batch-pro` — **多账号 API 池智能负载均衡版** (`v8.2.2`)
+- `packages/elevenlabs-batch-pro` — **多账号 API 池智能负载均衡版** (`v8.2.3`)
 - `packages/elevenlabs-batch-standard` — **经典多 Key 标准版** (`v6.10.0`)
 
 ## 核心功能亮点 (Key Features)
 
 - **🚀 三引擎自由切换：ElevenLabs + Google Gemini Key + 微软 Edge 免费神经语音 (`v8.2.0` 新增，仅 Pro 版)**
-  - **✨ Google Gemini Key 语音生成**：原生内置 **24 个精选场景人设音色**（虔诚祈祷女声、庄重牧师男声、圣经朗诵、治愈、纪录片、电影预告、播客等）+ **30 个 Gemini 2.5 原生音色** + **52 个 Google Cloud 音色**（开通 Cloud TTS 直接出 MP3，未开通自动无缝回退到原生 Gemini 2.5 TTS），支持多 Gemini Key 粘贴轮询/限流自动切换、一键测试 Key 可用性、自定义导演风格提示词，纯前端毫秒级封装无损 `.wav`（无需 Python / FFmpeg）。
+  - **✨ Google 免 Key 直连 & Gemini 3.8 Key 语音生成 (`v8.2.3` 升级)**：
+    - **🌐 Google 免费免 Key 直连（52 语种）**：无需任何 API Key，选即直接试听与批量生成（支持普通话、台湾国语、粤语、美/英/澳英语、日韩西法德等 52 种语言/口音，长文案自动智能分句无缝拼接成完整 `.mp3` + `.srt`）；
+    - **✨ Gemini 3.8 免费 Key 拟真音色**：免费 Gmail 在 Google AI Studio 领 Key 后粘贴自动生效，升级支持最新 **`gemini-3.8-flash-tts`** / **`gemini-3.8-flash-lite-tts`** 免费模型及多模型自动回退，内置 **24 个精选场景人设** + **30 个原生音色** + **52 个 Google Cloud 音色**，支持多 Key 轮询防限流、一键测试、纯前端封装无损 `.wav`。
   - **🌐 微软 Edge 免费在线神经语音（免 Key）**：纯 JS 内置 `Sec-MS-GEC` 签名与 Chrome MV3 `declarativeNetRequest` 合规请求头注入，**无需 API Key、无需安装本地程序**，在线读取 **300+ 微软官方神经语音**（支持按语言筛选与语速/音调调节），直接生成原生 **`.mp3`** 与真实句子级时间轴 **`.srt`**。
   - **📝 可选同步导出 `.srt` 字幕**：新增 **`📝 同步导出 .srt 字幕`** 开关（默认关闭），勾选后随音频在同目录自动保存同名 `.srt` 字幕文件（同时支持浏览器下载目录与本地文件夹直写）；三个引擎**完整复用**文案队列、多选声音分文件夹、文件名带声音名、延续文件夹序号、首句试听、复制到表格与 `000_文案对照表.csv`。
 

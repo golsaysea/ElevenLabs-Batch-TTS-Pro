@@ -1,7 +1,11 @@
-# Release v8.2.2
+# Release v8.2.3
 
-## 新增与优化功能 (What's New)
+## 修复与新增功能 (What's New)
 
-- **🗂️ 全局设置「🔑 API 密钥管理」新增 ElevenLabs / Gemini 双分类标签**：
-  - 在 ⚙️ 全局设置 -> 🔑 API 密钥管理 顶部新增 **🎙️ ElevenLabs (N)** 与 **✨ Gemini (M)** 两个分类标签页，实时显示各自密钥数量；当在 Gemini 引擎下打开设置时会自动定位到 ✨ Gemini 标签页。
-  - **✨ Gemini 分类标签完整支持**：单条添加或一次粘贴多个 Gemini Key、从 .txt/.csv/.env/.json 文件批量导入（点击右上角 📥 导入）、搜索备注/尾号（忽略空格）、点击备注改名、一键 **顺序重命名**（Gemini 1、Gemini 2...）、单条或 **🧪 批量测试** 可用性、清空/删除，以及按当前分类导出 ElevenLabs_Keys.csv / Gemini_Keys.csv；与左侧 Gemini 面板实时双向同步，并自动纳入 Config.json 完整备份与恢复。
+- **🌐 补齐 Google 免费免 Key 直连语音（52 语种 · 无需 Key 直接生成）**：
+  - 在「✨ Google」引擎下新增 **52 种语言/口音** 的免费免 Key 音色（含普通话、台湾国语、香港粤语、美/英/澳英语、日/韩/西/法/德等），**无需填写任何 API Key 即可直接点击「🔊 试听首句」和「🌐 Google 免费批量生成」**，并支持长文案按句号智能分段无缝拼接完整 `.mp3` 与同步 `.srt` 字幕。
+  - 当尚未配置 Gemini Key 时默认自动选中「🌐 免Key直连 · 中文 - 普通话」，不再出现按钮全灰无法点击的情况。
+- **✨ 升级 Gemini TTS 到 2026 最新免费模型 (`gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts`)**：
+  - 替换即将关停的旧版 `gemini-2.5-flash-preview-tts` 默认值，新增 **`gemini-3.8-flash-tts`**（旗舰免费推荐）与 **`gemini-3.8-flash-lite-tts`**（极速批量免费），内置免费模型自动回退链（不再误回退到付费 Pro），遇到风格提示词导致无音频时自动降级纯文本重试，并对 429 限流/地区限制给出清晰中文诊断。
+- **⚡ 左侧粘贴 Gemini Key 即刻自动生效**：
+  - 粘贴免费 Gmail 领取的 Gemini API Key（`AIza...`）后自动识别保存并解锁所有拟真音色与按钮，不必再担心忘记点「💾 保存 Keys」。
