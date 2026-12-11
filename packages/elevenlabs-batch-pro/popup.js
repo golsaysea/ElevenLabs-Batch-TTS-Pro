@@ -19,6 +19,29 @@ document.addEventListener('DOMContentLoaded', () => {
     closeErrorBtn: getEl('closeErrorBtn'),
     confirmErrorBtn: getEl('confirmErrorBtn'),
 
+    // 侧边栏 - 引擎切换 & Gemini / 微软 Edge 控制
+    ttsEngineTabs: getEl('ttsEngineTabs'),
+    geminiEnginePanel: getEl('geminiEnginePanel'),
+    geminiKeyCountBadge: getEl('geminiKeyCountBadge'),
+    toggleGeminiKeysBtn: getEl('toggleGeminiKeysBtn'),
+    geminiKeyDrawer: getEl('geminiKeyDrawer'),
+    geminiKeysInput: getEl('geminiKeysInput'),
+    saveGeminiKeysBtn: getEl('saveGeminiKeysBtn'),
+    testGeminiKeysBtn: getEl('testGeminiKeysBtn'),
+    geminiKeyTestStatus: getEl('geminiKeyTestStatus'),
+    geminiModelSelect: getEl('geminiModelSelect'),
+    geminiCategorySelect: getEl('geminiCategorySelect'),
+    geminiStyleSelect: getEl('geminiStyleSelect'),
+    geminiCustomPrompt: getEl('geminiCustomPrompt'),
+    edgeEnginePanel: getEl('edgeEnginePanel'),
+    edgeVoiceCountBadge: getEl('edgeVoiceCountBadge'),
+    edgeLocaleSelect: getEl('edgeLocaleSelect'),
+    edgeRate: getEl('edgeRate'),
+    edgePitch: getEl('edgePitch'),
+    valEdgeRate: getEl('valEdgeRate'),
+    valEdgePitch: getEl('valEdgePitch'),
+    exportSrtToggle: getEl('exportSrtToggle'),
+
     // 侧边栏 - 账号
     statusDot: document.querySelector('.status-dot'),
     aliasDisplay: getEl('currentAliasDisplay'),
@@ -255,8 +278,23 @@ document.addEventListener('DOMContentLoaded', () => {
     folderScanCache: null,
     multiVoiceEnabled: false,
     multiVoiceIds: [],
+    multiVoiceIdsByEngine: { elevenlabs: [], gemini: [], edge: [] },
     autoVoiceSubfolder: true,
     includeVoiceInName: false,
+    ttsEngine: 'elevenlabs',
+    exportSrt: false,
+    geminiKeys: [],
+    geminiModel: 'gemini-2.5-flash-preview-tts',
+    geminiCategory: 'all',
+    geminiStyle: 'natural',
+    geminiCustomPrompt: '',
+    geminiVoice: 'gemini:Vindemiatrix_Prayer',
+    edgeVoices: [],
+    edgeVoicesLoaded: false,
+    edgeLocale: 'all',
+    edgeRate: 0,
+    edgePitch: 0,
+    edgeVoice: 'edge:zh-CN-XiaoxiaoNeural',
     voiceList: [],
     quotaListCache: {},
     voiceAccessCache: new Map(),
@@ -563,12 +601,43 @@ document.addEventListener('DOMContentLoaded', () => {
       state.continueFolderSeq = res.continue_folder_seq !== false;
       if (ui.continueFolderSeq) ui.continueFolderSeq.checked = state.continueFolderSeq;
       state.multiVoiceEnabled = Boolean(res.multi_voice_enabled);
-      state.multiVoiceIds = Array.isArray(res.multi_voice_ids) ? res.multi_voice_ids.filter(v => typeof v === 'string' && v.trim()) : [];
+      const savedByEngine = res.multi_voice_ids_by_engine && typeof res.multi_voice_ids_by_engine === 'object' ? res.multi_voice_ids_by_engine : {};
+      const cleanIds = list => Array.isArray(list) ? list.filter(v => typeof v === 'string' && v.trim()) : [];
+      state.multiVoiceIdsByEngine = {
+        elevenlabs: cleanIds(savedByEngine.elevenlabs !== undefined ? savedByEngine.elevenlabs : res.multi_voice_ids),
+        gemini: cleanIds(savedByEngine.gemini),
+        edge: cleanIds(savedByEngine.edge)
+      };
+      state.ttsEngine = ['elevenlabs', 'gemini', 'edge'].includes(res.tts_engine) ? res.tts_engine : 'elevenlabs';
+      state.multiVoiceIds = state.multiVoiceIdsByEngine[state.ttsEngine] || [];
       state.autoVoiceSubfolder = res.auto_voice_subfolder !== false;
       state.includeVoiceInName = Boolean(res.include_voice_in_name);
+      state.exportSrt = Boolean(res.export_srt);
+      state.geminiKeys = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(res.gemini_api_keys || []) : [];
+      state.geminiModel = res.gemini_tts_model === 'gemini-2.5-pro-preview-tts' ? 'gemini-2.5-pro-preview-tts' : 'gemini-2.5-flash-preview-tts';
+      state.geminiCategory = ['all', 'persona', 'native', 'cloud'].includes(res.gemini_tts_category) ? res.gemini_tts_category : 'all';
+      state.geminiStyle = ['natural', 'calm', 'upbeat', 'narrative', 'gentle'].includes(res.gemini_tts_style) ? res.gemini_tts_style : 'natural';
+      state.geminiCustomPrompt = typeof res.gemini_tts_custom_prompt === 'string' ? res.gemini_tts_custom_prompt : '';
+      state.geminiVoice = typeof res.gemini_voice === 'string' && res.gemini_voice.trim() ? res.gemini_voice.trim() : 'gemini:Vindemiatrix_Prayer';
+      state.edgeLocale = typeof res.edge_tts_locale === 'string' && res.edge_tts_locale.trim() ? res.edge_tts_locale.trim() : 'all';
+      state.edgeRate = Number.isFinite(Number(res.edge_tts_rate)) ? Math.max(-50, Math.min(100, Number(res.edge_tts_rate))) : 0;
+      state.edgePitch = Number.isFinite(Number(res.edge_tts_pitch)) ? Math.max(-50, Math.min(50, Number(res.edge_tts_pitch))) : 0;
+      state.edgeVoice = typeof res.edge_voice === 'string' && res.edge_voice.trim() ? res.edge_voice.trim() : 'edge:zh-CN-XiaoxiaoNeural';
+
       if (ui.multiVoiceToggle) ui.multiVoiceToggle.checked = state.multiVoiceEnabled;
       if (ui.autoVoiceSubfolder) ui.autoVoiceSubfolder.checked = state.autoVoiceSubfolder;
       if (ui.includeVoiceInName) ui.includeVoiceInName.checked = state.includeVoiceInName;
+      if (ui.exportSrtToggle) ui.exportSrtToggle.checked = state.exportSrt;
+      if (ui.geminiKeysInput) ui.geminiKeysInput.value = state.geminiKeys.join('\n');
+      if (ui.geminiModelSelect) ui.geminiModelSelect.value = state.geminiModel;
+      if (ui.geminiCategorySelect) ui.geminiCategorySelect.value = state.geminiCategory;
+      if (ui.geminiStyleSelect) ui.geminiStyleSelect.value = state.geminiStyle;
+      if (ui.geminiCustomPrompt) ui.geminiCustomPrompt.value = state.geminiCustomPrompt;
+      if (ui.edgeLocaleSelect) ui.edgeLocaleSelect.value = state.edgeLocale;
+      if (ui.edgeRate) ui.edgeRate.value = String(state.edgeRate);
+      if (ui.valEdgeRate) ui.valEdgeRate.textContent = window.ElevenTtsProviders ? window.ElevenTtsProviders.formatSignedPercent(state.edgeRate) : `${state.edgeRate}%`;
+      if (ui.edgePitch) ui.edgePitch.value = String(state.edgePitch);
+      if (ui.valEdgePitch) ui.valEdgePitch.textContent = window.ElevenTtsProviders ? window.ElevenTtsProviders.formatSignedHz(state.edgePitch) : `${state.edgePitch}Hz`;
       if (ui.multiVoicePanel) ui.multiVoicePanel.classList.toggle('hidden', !state.multiVoiceEnabled);
       state.keyPage = 0;
       ui.keySearch.value = '';
@@ -666,7 +735,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateStats();
       }
       state.ready = true;
-      renderMultiVoiceControls();
+      applyEngineUI(false);
       if (!ui.settingsModal.classList.contains('hidden')) renderKeyList();
       restoreLinkedDirectoryHandle().then(() => refreshFolderSeqHint()).catch(() => refreshFolderSeqHint());
       scanPool();
@@ -685,6 +754,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
   if (ui.autoDelete) ui.autoDelete.addEventListener('change', () => chrome.storage.local.set({ 'auto_del': ui.autoDelete.checked }));
+  if (ui.exportSrtToggle) {
+    ui.exportSrtToggle.addEventListener('change', () => {
+      state.exportSrt = Boolean(ui.exportSrtToggle.checked);
+      chrome.storage.local.set({ export_srt: state.exportSrt });
+    });
+  }
   
   // 🌟 格式选择监听 (修复：增加视觉反馈，不用确认按钮) 🌟
   if (ui.format) {
@@ -1470,21 +1545,252 @@ document.addEventListener('DOMContentLoaded', () => {
     renderVoicePoolSummary();
     if (!ui.settingsModal.classList.contains('hidden')) renderKeyList();
   });
+  let activeExternalAbortController = null;
   ui.pauseBtn.addEventListener('click', () => {
     state.pauseRequested = true;
     ui.pauseBtn.disabled = true;
+    if (activeExternalAbortController) {
+      try { activeExternalAbortController.abort(); } catch (_) {}
+    }
     setStatus('暂停中，等待正在生成的文案完成');
   });
   window.addEventListener('beforeunload', event => {
     if (state.batchRunning) { event.preventDefault(); event.returnValue = ''; }
   });
 
+  async function downloadSrtFile(audioPathOrName, srtText, cfg) {
+    if (!state.exportSrt || !srtText) return;
+    const raw = String(audioPathOrName || 'audio.mp3');
+    const srtTarget = /\.(mp3|wav|mp4|m4a|ogg|aac|flac|webm|opus)$/i.test(raw)
+      ? raw.replace(/\.[^.]+$/, '.srt')
+      : `${raw}.srt`;
+    const blob = new Blob([srtText], { type: 'text/plain;charset=utf-8' });
+    if (cfg && cfg.dirHandle) {
+      const srtBasename = srtTarget.split('/').pop();
+      await writeBlobToDirectory(cfg.dirHandle, srtBasename, blob);
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    try {
+      await new Promise((resolve) => {
+        chrome.downloads.download({ url, filename: srtTarget, saveAs: false, conflictAction: 'uniquify' }, () => resolve());
+      });
+    } finally {
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 2000);
+    }
+  }
+
+  async function runExternalEngineBatch(initialJobs, allJobCards) {
+    const TtsProviders = window.ElevenTtsProviders;
+    if (!TtsProviders) return showError('扩展音频引擎模块未加载，请刷新插件重试。');
+    const engine = state.ttsEngine;
+    if (engine === 'gemini' && !state.geminiKeys.length) {
+      if (ui.geminiKeyDrawer) ui.geminiKeyDrawer.classList.remove('hidden');
+      return showError('请先在左侧「✨ Google Gemini Key」中粘贴并保存至少 1 个 Gemini API Key。');
+    }
+    const voiceTargets = resolveBatchVoiceTargets();
+    if (!voiceTargets.length) {
+      return showError(state.multiVoiceEnabled ? '请先在左侧「多选声音批量生成」中勾选至少 1 个声音。' : '请先选择一个可用声音。');
+    }
+    let activeDirHandle = state.linkedDirHandle || null;
+    if (activeDirHandle) {
+      const granted = await ensureDirectoryPermission(activeDirHandle, 'readwrite', true);
+      if (!granted) {
+        return showError(`未获得本地文件夹「${activeDirHandle.name}」的读写权限。\n请点击生成并在弹窗中允许权限，或点击文件夹旁的「✕」改回默认下载目录。`);
+      }
+    }
+
+    batchJobs = initialJobs;
+    const sourceItems = batchJobs.map(job => ({ card: job.card, text: job.text, initialIndex: job.card.taskData.index }));
+    const onScreenBaseMax = allJobCards.reduce((maxVal, item) =>
+      !['pending', 'failed'].includes(item.card.dataset.status) && item.card.taskData.index > maxVal ? item.card.taskData.index : maxVal, 0);
+    const failedCardsInMulti = new Set();
+    let multiProblemCount = 0;
+    const uniqueSheetByCardId = new Map();
+    const useVoiceSubfolder = Boolean(state.multiVoiceEnabled && state.autoVoiceSubfolder);
+    const engineLabel = engine === 'gemini' ? 'Gemini TTS' : '微软 Edge';
+    const defaultExt = engine === 'gemini' ? 'wav' : 'mp3';
+
+    state.pauseRequested = false;
+    activePool = null;
+    activeExternalAbortController = new AbortController();
+    lockBatch(true);
+
+    try {
+      for (let vIdx = 0; vIdx < voiceTargets.length; vIdx++) {
+        if (state.pauseRequested) break;
+        const target = voiceTargets[vIdx];
+        const isLastVoice = vIdx === voiceTargets.length - 1;
+        const voiceDirName = useVoiceSubfolder
+          ? (ElevenApiPool.sanitizeFilenameSegment(target.name, 40) || ElevenApiPool.sanitizeFilenameSegment(target.id, 40) || `Voice_${vIdx + 1}`)
+          : '';
+        const targetSubfolder = useVoiceSubfolder
+          ? (state.folder ? `${state.folder}/${voiceDirName}` : voiceDirName)
+          : state.folder;
+        let targetDirHandle = activeDirHandle;
+        if (activeDirHandle && useVoiceSubfolder) {
+          targetDirHandle = await activeDirHandle.getDirectoryHandle(voiceDirName, { create: true });
+        }
+
+        activeBatchVoiceId = target.id;
+        activeMultiVoicePrefix = voiceTargets.length > 1 ? `声音 ${vIdx + 1}/${voiceTargets.length}「${target.name}」 · ` : '';
+
+        if (vIdx > 0) {
+          batchJobs = sourceItems.filter(s => s.card && s.card.isConnected).map(s => {
+            s.card.taskData.index = 0;
+            s.card.taskData.account = '';
+            s.card.taskData.downloadId = null;
+            return { card: s.card, index: 0, text: s.text };
+          });
+          if (!batchJobs.length) break;
+        }
+
+        const folderScan = await scanCurrentFolderSequence(targetSubfolder, targetDirHandle);
+        const padWidth = state.continueFolderSeq && folderScan.padWidth ? folderScan.padWidth : 4;
+        const onScreenFloor = (vIdx === 0 && !useVoiceSubfolder) ? onScreenBaseMax : 0;
+        const assignedIndices = ElevenApiPool.assignSequenceIndices(
+          batchJobs.map(job => ({ cardIndex: vIdx === 0 ? job.card.taskData.index : 0 })),
+          { scan: folderScan, continueSeq: state.continueFolderSeq, onScreenMaxIndex: onScreenFloor }
+        );
+        batchJobs.forEach((job, idx) => {
+          job.index = assignedIndices[idx];
+          job.card.taskData.index = job.index;
+          job.card._suppressAutoDelete = !isLastVoice || failedCardsInMulti.has(job.card);
+          setTaskStatus(job.card, 'pending', null, '', false);
+        });
+
+        const cfg = {
+          fileExt: defaultExt,
+          baseFolder: state.baseFolder,
+          includeVoiceInName: Boolean(state.includeVoiceInName),
+          voice: target.id,
+          voiceName: target.name,
+          folder: targetSubfolder,
+          nestedFolder: useVoiceSubfolder,
+          padWidth,
+          dirHandle: targetDirHandle
+        };
+        const batchSpeed = engine === 'edge' ? Math.max(0.5, Math.min(2, 1 + state.edgeRate / 100)) : 1;
+        const batchSheetRecords = batchJobs.map(job => {
+          const est = ElevenApiPool.estimateDuration(job.text, { speed: batchSpeed });
+          const fullPath = buildDownloadPath(job.text, cfg, job.index);
+          const audioFilename = fullPath.split('/').pop();
+          return {
+            jobId: job.card.taskData.id,
+            index: job.index,
+            indexLabel: ElevenApiPool.formatSequenceNumber(job.index, cfg.padWidth || 4),
+            audioFilename,
+            splitNote: job.card.dataset.splitNote || '原段',
+            chars: Array.from(job.text).length,
+            duration: est.formatted,
+            status: '待生成',
+            text: job.text,
+            downloaded: false
+          };
+        });
+        for (const rec of batchSheetRecords) {
+          if (!uniqueSheetByCardId.has(rec.jobId)) uniqueSheetByCardId.set(rec.jobId, rec);
+        }
+        state.lastBatchSheetRows = voiceTargets.length > 1 ? [...uniqueSheetByCardId.values()] : batchSheetRecords;
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem('elevenlabs_last_batch_rows', JSON.stringify(state.lastBatchSheetRows)); } catch (_) {}
+        saveCards(); updateBatchProgress();
+
+        setStatus(voiceTargets.length > 1
+          ? `${engine === 'gemini' ? '✨' : '🌐'} [${engineLabel}] 正在生成声音 ${vIdx + 1}/${voiceTargets.length}：「${target.name}」`
+          : `${engine === 'gemini' ? '✨' : '🌐'} [${engineLabel}] 开始批量生成...`);
+
+        let cursor = 0;
+        const workerCount = Math.max(1, Math.min(state.concurrency || 2, batchJobs.length));
+        const runWorker = async () => {
+          while (!state.pauseRequested) {
+            const idx = cursor++;
+            if (idx >= batchJobs.length) return;
+            const job = batchJobs[idx];
+            const rec = batchSheetRecords.find(r => r.jobId === job.card.taskData.id);
+            const aliasEntry = { alias: engineLabel };
+            setTaskStatus(job.card, 'running', aliasEntry, `正在调用 ${engineLabel}...`);
+            try {
+              const synthRes = engine === 'gemini'
+                ? await TtsProviders.synthesizeGemini({
+                  text: job.text,
+                  voiceId: target.id,
+                  keys: state.geminiKeys,
+                  model: state.geminiModel,
+                  style: state.geminiStyle,
+                  customPrompt: state.geminiCustomPrompt,
+                  signal: activeExternalAbortController.signal
+                })
+                : await TtsProviders.synthesizeEdge({
+                  text: job.text,
+                  voiceId: target.id,
+                  rate: state.edgeRate,
+                  pitch: state.edgePitch,
+                  signal: activeExternalAbortController.signal
+                });
+
+              const finalCfg = { ...cfg, fileExt: synthRes.ext || defaultExt };
+              const filename = buildDownloadPath(job.text, finalCfg, job.index);
+              const basename = filename.split('/').pop();
+              const saved = { blob: synthRes.blob, filename, basename };
+              setTaskStatus(job.card, 'downloading', aliasEntry, '正在保存音频...');
+              const writtenName = await downloadAudio(job.card, saved, cfg.dirHandle);
+              if (state.exportSrt && synthRes.srt) {
+                await downloadSrtFile(cfg.dirHandle ? (writtenName || basename) : filename, synthRes.srt, finalCfg).catch(() => {});
+              }
+              if (rec) {
+                rec.downloaded = true;
+                rec.status = '已完成';
+                rec.audioFilename = writtenName || basename;
+              }
+              setTaskStatus(job.card, 'done', { alias: synthRes.usedKeyMasked ? `${engineLabel} (${synthRes.usedKeyMasked})` : engineLabel }, '');
+            } catch (err) {
+              if (err && err.name === 'AbortError') {
+                setTaskStatus(job.card, 'pending', null, '已暂停');
+                return;
+              }
+              failedCardsInMulti.add(job.card);
+              multiProblemCount++;
+              const msg = err && err.message ? err.message : '生成失败';
+              if (rec) rec.status = '失败';
+              setTaskStatus(job.card, 'failed', aliasEntry, msg);
+            }
+          }
+        };
+
+        await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+        if (batchSheetRecords.some(r => r.downloaded)) {
+          await saveBatchSheetCsv(batchSheetRecords, cfg);
+        }
+      }
+    } catch (error) {
+      showError(error.message || '批量任务异常');
+    } finally {
+      activeExternalAbortController = null;
+      activeBatchVoiceId = '';
+      activeMultiVoicePrefix = '';
+      for (const s of sourceItems) { if (s.card) delete s.card._suppressAutoDelete; }
+      lockBatch(false);
+      ui.pauseBtn.disabled = true;
+      updateBatchProgress();
+      saveCards();
+      refreshFolderSeqHint();
+      if (state.pauseRequested) setStatus(`已暂停 [${engineLabel}]，可继续未完成文案`);
+      else if (voiceTargets.length > 1) setStatus(`${engineLabel} 多声音完成（共 ${voiceTargets.length} 个声音${multiProblemCount ? ` · 失败 ${multiProblemCount} 次` : ''}）`, multiProblemCount ? 'error' : undefined);
+      else setStatus(`${engineLabel} ${ui.batchProgress.textContent}`, multiProblemCount ? 'error' : undefined);
+    }
+  }
+
   if (ui.genBtn) ui.genBtn.addEventListener('click', async () => {
     if (state.batchRunning || state.keyMaintenance) return;
-    if (!getPoolKeys().length) return showError('请在设置中导入 API Key。');
     const cards = Array.from(ui.container.querySelectorAll('.card'));
     const allJobCards = cards.map((card, index) => ({ card, index: card.taskData.index || index + 1, text: card.querySelector('textarea').value.trim() }));
-    batchJobs = allJobCards.filter(job => job.text && ['pending', 'failed'].includes(job.card.dataset.status));
+    const readyJobs = allJobCards.filter(job => job.text && ['pending', 'failed'].includes(job.card.dataset.status));
+    if (state.ttsEngine === 'gemini' || state.ttsEngine === 'edge') {
+      if (!readyJobs.length) return showError('没有待生成文案。');
+      return await runExternalEngineBatch(readyJobs, allJobCards);
+    }
+    if (!getPoolKeys().length) return showError('请在设置中导入 API Key。');
+    batchJobs = readyJobs;
     if (!batchJobs.length) {
       const uncertainCards = allJobCards.filter(job => job.text && job.card.dataset.status === 'uncertain');
       if (uncertainCards.length) {
@@ -1713,6 +2019,11 @@ document.addEventListener('DOMContentLoaded', () => {
             job.card.audioResult = saved;
             await ElevenAudioStore.put(job.card.taskData.id, saved).catch(() => {});
             const writtenName = await downloadAudio(job.card, saved, cfg.dirHandle);
+            if (state.exportSrt && window.ElevenTtsProviders) {
+              const estSec = ElevenApiPool.estimateDuration(job.text, { speed: batchSpeed }).seconds;
+              const srtText = window.ElevenTtsProviders.buildSrtFromText(job.text, estSec);
+              await downloadSrtFile(cfg.dirHandle ? (writtenName || basename) : filename, srtText, cfg).catch(() => {});
+            }
             const rec = batchSheetRecords.find(r => r.jobId === job.card.taskData.id);
             if (rec) {
               rec.downloaded = true;
@@ -1920,9 +2231,28 @@ document.addEventListener('DOMContentLoaded', () => {
   // ==========================================
   // 7. API 数据获取 (Voices, Models, Quota)
   // ==========================================
-  function selectedVoiceId() { return ui.customVoiceId.value.trim() || ui.voice.value; }
+  const GEMINI_VOICE_CATALOG = window.ElevenTtsProviders ? window.ElevenTtsProviders.buildGeminiVoiceCatalog() : [];
+
+  function selectedVoiceId() {
+    if (state.ttsEngine !== 'elevenlabs') return ui.voice ? ui.voice.value : '';
+    return ui.customVoiceId.value.trim() || ui.voice.value;
+  }
   function resolveVoiceDisplayName(voiceSelectionId) {
     if (!voiceSelectionId) return '';
+    const rawId = String(voiceSelectionId);
+    if (rawId.startsWith('gemini:') || rawId.startsWith('cloud:')) {
+      const found = GEMINI_VOICE_CATALOG.find(item => item.id === rawId);
+      if (found) return found.name;
+      return rawId.replace(/^(gemini|cloud):/, '');
+    }
+    if (rawId.startsWith('edge:')) {
+      const edgeList = state.edgeVoices.length
+        ? state.edgeVoices
+        : (window.ElevenTtsProviders ? window.ElevenTtsProviders.EDGE_FALLBACK_VOICES.map(window.ElevenTtsProviders.normalizeEdgeVoice) : []);
+      const found = edgeList.find(item => item.id === rawId);
+      if (found) return found.name;
+      return rawId.replace(/^edge:/, '').replace(/^[a-z]{2,3}-[A-Z]{2,4}-/, '').replace(/Neural$/i, '') || rawId;
+    }
     ensureVoiceFamilies();
     const direct = state.voiceFamilies.get(voiceSelectionId);
     if (direct && direct.name) return direct.name;
@@ -1930,12 +2260,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (byId && byId.name) return byId.name;
     const cat = state.voiceCatalog.get(voiceSelectionId);
     if (cat && cat.name) return cat.name;
-    if (String(voiceSelectionId).startsWith('own:')) {
-      try { return decodeURIComponent(String(voiceSelectionId).slice(4)); } catch (_) { return String(voiceSelectionId).slice(4); }
+    if (rawId.startsWith('own:')) {
+      try { return decodeURIComponent(rawId.slice(4)); } catch (_) { return rawId.slice(4); }
     }
     const opt = ui.voice && Array.from(ui.voice.options || []).find(o => o.value === voiceSelectionId);
     if (opt && opt.textContent) return opt.textContent.split(' · ')[0].trim();
-    return String(voiceSelectionId);
+    return rawId;
   }
   function getActiveMultiVoiceTargets() {
     const seen = new Set();
@@ -1954,11 +2284,264 @@ document.addEventListener('DOMContentLoaded', () => {
     return v ? [{ id: v, name: resolveVoiceDisplayName(v) || v }] : [];
   }
   function saveMultiVoicePrefs() {
+    state.multiVoiceIdsByEngine[state.ttsEngine] = [...(state.multiVoiceIds || [])];
     chrome.storage.local.set({
       multi_voice_enabled: Boolean(state.multiVoiceEnabled),
-      multi_voice_ids: state.multiVoiceIds,
+      multi_voice_ids: state.multiVoiceIdsByEngine.elevenlabs || [],
+      multi_voice_ids_by_engine: state.multiVoiceIdsByEngine,
       auto_voice_subfolder: Boolean(state.autoVoiceSubfolder),
       include_voice_in_name: Boolean(state.includeVoiceInName)
+    });
+  }
+
+  function updateGeminiKeyBadge() {
+    if (ui.geminiKeyCountBadge) ui.geminiKeyCountBadge.textContent = `${state.geminiKeys.length} 个 Key`;
+    if (ui.geminiKeyDrawer && state.geminiKeys.length > 0 && !ui.geminiKeyDrawer.dataset.userOpened) {
+      ui.geminiKeyDrawer.classList.add('hidden');
+    } else if (ui.geminiKeyDrawer && state.geminiKeys.length === 0) {
+      ui.geminiKeyDrawer.classList.remove('hidden');
+    }
+  }
+
+  function getActiveExternalVoiceItems() {
+    if (state.ttsEngine === 'gemini') {
+      const cat = state.geminiCategory || 'all';
+      return GEMINI_VOICE_CATALOG.filter(v => cat === 'all' || v.group === cat);
+    }
+    if (state.ttsEngine === 'edge') {
+      const list = state.edgeVoices.length
+        ? state.edgeVoices
+        : (window.ElevenTtsProviders ? window.ElevenTtsProviders.EDGE_FALLBACK_VOICES.map(window.ElevenTtsProviders.normalizeEdgeVoice) : []);
+      const loc = (state.edgeLocale || 'all').toLowerCase();
+      if (loc === 'all') return list;
+      return list.filter(v => String(v.locale || '').toLowerCase().startsWith(loc + '-') || String(v.locale || '').toLowerCase() === loc);
+    }
+    return [];
+  }
+
+  let edgeVoicesLoadingPromise = null;
+  async function loadEdgeVoices(force = false) {
+    if (!window.ElevenTtsProviders) return;
+    if (state.edgeVoicesLoaded && !force && state.edgeVoices.length > 0) return;
+    if (edgeVoicesLoadingPromise && !force) return edgeVoicesLoadingPromise;
+    if (ui.edgeVoiceCountBadge) ui.edgeVoiceCountBadge.textContent = '加载音色中...';
+    edgeVoicesLoadingPromise = window.ElevenTtsProviders.fetchEdgeVoices()
+      .then(res => {
+        state.edgeVoices = Array.isArray(res.voices) ? res.voices : [];
+        state.edgeVoicesLoaded = true;
+        if (ui.edgeVoiceCountBadge) {
+          ui.edgeVoiceCountBadge.textContent = res.source === 'online'
+            ? `免 Key · ${state.edgeVoices.length} 个在线语音`
+            : `免 Key · ${state.edgeVoices.length} 个内置语音`;
+        }
+        if (state.ttsEngine === 'edge') renderExternalEngineVoices();
+      })
+      .catch(() => {
+        if (ui.edgeVoiceCountBadge) ui.edgeVoiceCountBadge.textContent = '免 Key · 精选语音';
+        if (state.ttsEngine === 'edge') renderExternalEngineVoices();
+      })
+      .finally(() => { edgeVoicesLoadingPromise = null; });
+    return edgeVoicesLoadingPromise;
+  }
+
+  function renderExternalEngineVoices() {
+    if (!ui.voice) return;
+    const query = ui.voiceSearch ? ui.voiceSearch.value.trim().toLowerCase() : '';
+    const allItems = getActiveExternalVoiceItems();
+    const desired = state.ttsEngine === 'gemini' ? state.geminiVoice : state.edgeVoice;
+    const visible = allItems.filter(v => !query || v.id === desired ||
+      String(v.name || '').toLowerCase().includes(query) ||
+      String(v.displayName || '').toLowerCase().includes(query) ||
+      String(v.shortName || '').toLowerCase().includes(query) ||
+      String(v.locale || '').toLowerCase().includes(query));
+
+    voiceOptionsSignature = '';
+    ui.voice.replaceChildren();
+    if (!visible.length) {
+      const empty = document.createElement('option');
+      empty.value = '';
+      empty.textContent = '无匹配声音，请清空搜索词';
+      ui.voice.appendChild(empty);
+    } else if (state.ttsEngine === 'gemini') {
+      const groupDefs = [
+        ['persona', '🎭 精选场景人设 (24)'],
+        ['native', '✨ Gemini 2.5 原生音色 (30)'],
+        ['cloud', '☁️ Google Cloud 音色 (52)']
+      ];
+      for (const [key, label] of groupDefs) {
+        const subset = visible.filter(v => v.group === key);
+        if (!subset.length) continue;
+        const og = document.createElement('optgroup');
+        og.label = label;
+        for (const item of subset) {
+          const opt = document.createElement('option');
+          opt.value = item.id;
+          opt.textContent = item.displayName;
+          og.appendChild(opt);
+        }
+        ui.voice.appendChild(og);
+      }
+    } else {
+      const byLocale = new Map();
+      for (const item of visible) {
+        const key = item.locale || 'Other';
+        if (!byLocale.has(key)) byLocale.set(key, []);
+        byLocale.get(key).push(item);
+      }
+      const priorityLocale = loc => loc.startsWith('zh-') ? 0 : loc.startsWith('en-US') ? 1 : loc.startsWith('en-') ? 2 : 3;
+      const sortedLocales = [...byLocale.keys()].sort((a, b) => priorityLocale(a) - priorityLocale(b) || a.localeCompare(b));
+      for (const loc of sortedLocales) {
+        const og = document.createElement('optgroup');
+        og.label = loc;
+        for (const item of byLocale.get(loc)) {
+          const opt = document.createElement('option');
+          opt.value = item.id;
+          opt.textContent = item.displayName;
+          og.appendChild(opt);
+        }
+        ui.voice.appendChild(og);
+      }
+    }
+
+    if (desired && visible.some(v => v.id === desired)) {
+      ui.voice.value = desired;
+    } else if (visible.length) {
+      ui.voice.value = visible[0].id;
+      if (state.ttsEngine === 'gemini') state.geminiVoice = visible[0].id;
+      else if (state.ttsEngine === 'edge') state.edgeVoice = visible[0].id;
+    }
+    renderMultiVoiceControls();
+  }
+
+  function applyEngineUI(persist = true) {
+    const engine = state.ttsEngine || 'elevenlabs';
+    document.body.dataset.ttsEngine = engine;
+    if (ui.ttsEngineTabs) {
+      for (const tab of ui.ttsEngineTabs.querySelectorAll('.engine-tab')) {
+        const active = tab.dataset.engine === engine;
+        tab.classList.toggle('active', active);
+        tab.setAttribute('aria-selected', String(active));
+      }
+    }
+    if (ui.geminiEnginePanel) ui.geminiEnginePanel.classList.toggle('hidden', engine !== 'gemini');
+    if (ui.edgeEnginePanel) ui.edgeEnginePanel.classList.toggle('hidden', engine !== 'edge');
+    state.multiVoiceIds = state.multiVoiceIdsByEngine[engine] || [];
+    voiceOptionsSignature = '';
+    if (persist) chrome.storage.local.set({ tts_engine: engine });
+    if (engine === 'gemini') {
+      updateGeminiKeyBadge();
+      renderExternalEngineVoices();
+    } else if (engine === 'edge') {
+      renderExternalEngineVoices();
+      if (!state.edgeVoicesLoaded) loadEdgeVoices(false);
+    } else {
+      renderVoiceLibraries();
+    }
+    updateStats();
+  }
+
+  if (ui.ttsEngineTabs) {
+    ui.ttsEngineTabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('.engine-tab');
+      if (!btn || state.batchRunning || state.keyMaintenance) return;
+      const next = btn.dataset.engine;
+      if (!['elevenlabs', 'gemini', 'edge'].includes(next) || next === state.ttsEngine) return;
+      stopActivePreview();
+      state.ttsEngine = next;
+      applyEngineUI(true);
+      const label = next === 'gemini' ? 'Google Gemini Key' : next === 'edge' ? '微软 Edge 免费神经语音' : 'ElevenLabs 负载均衡池';
+      setStatus(`✅ 已切换配音引擎：${label}`);
+    });
+  }
+  if (ui.toggleGeminiKeysBtn && ui.geminiKeyDrawer) {
+    ui.toggleGeminiKeysBtn.addEventListener('click', () => {
+      const opening = ui.geminiKeyDrawer.classList.contains('hidden');
+      ui.geminiKeyDrawer.classList.toggle('hidden', !opening);
+      ui.geminiKeyDrawer.dataset.userOpened = opening ? '1' : '';
+    });
+  }
+  if (ui.saveGeminiKeysBtn && ui.geminiKeysInput) {
+    ui.saveGeminiKeysBtn.addEventListener('click', () => {
+      const parsed = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(ui.geminiKeysInput.value) : [];
+      state.geminiKeys = parsed;
+      chrome.storage.local.set({ gemini_api_keys: parsed });
+      ui.geminiKeysInput.value = parsed.join('\n');
+      if (ui.geminiKeyDrawer) delete ui.geminiKeyDrawer.dataset.userOpened;
+      updateGeminiKeyBadge();
+      if (ui.geminiKeyTestStatus) ui.geminiKeyTestStatus.textContent = parsed.length ? `✅ 已保存 ${parsed.length} 个 Gemini Key` : '已清空 Gemini Keys';
+      setStatus(parsed.length ? `✅ 已保存 ${parsed.length} 个 Gemini API Key` : '已清空 Gemini API Key');
+      updateStats();
+    });
+  }
+  if (ui.testGeminiKeysBtn) {
+    ui.testGeminiKeysBtn.addEventListener('click', async () => {
+      if (!window.ElevenTtsProviders) return;
+      const parsed = window.ElevenTtsProviders.parseGeminiKeys(ui.geminiKeysInput ? ui.geminiKeysInput.value : state.geminiKeys);
+      if (!parsed.length) return showError('请先粘贴至少 1 个 Gemini API Key。');
+      state.geminiKeys = parsed;
+      chrome.storage.local.set({ gemini_api_keys: parsed });
+      updateGeminiKeyBadge();
+      ui.testGeminiKeysBtn.disabled = true;
+      if (ui.geminiKeyTestStatus) ui.geminiKeyTestStatus.textContent = `⏳ 正在测试 ${parsed.length} 个 Gemini Key...`;
+      try {
+        const res = await window.ElevenTtsProviders.testGeminiKeys({ keys: parsed, model: state.geminiModel });
+        const okCount = res.filter(r => r.valid).length;
+        if (ui.geminiKeyTestStatus) {
+          ui.geminiKeyTestStatus.textContent = res.map(r => `${r.masked}: ${r.message}`).join('\n');
+        }
+        setStatus(`Gemini Key 测试完成：${okCount}/${res.length} 可用`, okCount ? undefined : 'error');
+      } catch (err) {
+        if (ui.geminiKeyTestStatus) ui.geminiKeyTestStatus.textContent = `❌ ${err.message}`;
+      } finally {
+        ui.testGeminiKeysBtn.disabled = false;
+        updateStats();
+      }
+    });
+  }
+  if (ui.geminiModelSelect) {
+    ui.geminiModelSelect.addEventListener('change', () => {
+      state.geminiModel = ui.geminiModelSelect.value;
+      chrome.storage.local.set({ gemini_tts_model: state.geminiModel });
+    });
+  }
+  if (ui.geminiCategorySelect) {
+    ui.geminiCategorySelect.addEventListener('change', () => {
+      state.geminiCategory = ui.geminiCategorySelect.value;
+      chrome.storage.local.set({ gemini_tts_category: state.geminiCategory });
+      if (state.ttsEngine === 'gemini') renderExternalEngineVoices();
+    });
+  }
+  if (ui.geminiStyleSelect) {
+    ui.geminiStyleSelect.addEventListener('change', () => {
+      state.geminiStyle = ui.geminiStyleSelect.value;
+      chrome.storage.local.set({ gemini_tts_style: state.geminiStyle });
+    });
+  }
+  if (ui.geminiCustomPrompt) {
+    ui.geminiCustomPrompt.addEventListener('input', () => {
+      state.geminiCustomPrompt = ui.geminiCustomPrompt.value;
+      chrome.storage.local.set({ gemini_tts_custom_prompt: state.geminiCustomPrompt });
+    });
+  }
+  if (ui.edgeLocaleSelect) {
+    ui.edgeLocaleSelect.addEventListener('change', () => {
+      state.edgeLocale = ui.edgeLocaleSelect.value;
+      chrome.storage.local.set({ edge_tts_locale: state.edgeLocale });
+      if (state.ttsEngine === 'edge') renderExternalEngineVoices();
+    });
+  }
+  if (ui.edgeRate) {
+    ui.edgeRate.addEventListener('input', () => {
+      state.edgeRate = Number(ui.edgeRate.value) || 0;
+      if (ui.valEdgeRate) ui.valEdgeRate.textContent = window.ElevenTtsProviders ? window.ElevenTtsProviders.formatSignedPercent(state.edgeRate) : `${state.edgeRate}%`;
+      chrome.storage.local.set({ edge_tts_rate: state.edgeRate });
+    });
+  }
+  if (ui.edgePitch) {
+    ui.edgePitch.addEventListener('input', () => {
+      state.edgePitch = Number(ui.edgePitch.value) || 0;
+      if (ui.valEdgePitch) ui.valEdgePitch.textContent = window.ElevenTtsProviders ? window.ElevenTtsProviders.formatSignedHz(state.edgePitch) : `${state.edgePitch}Hz`;
+      chrome.storage.local.set({ edge_tts_pitch: state.edgePitch });
     });
   }
   function selectedOutputFormat() { return ui.format.value === 'mp3_as_mp4' ? 'mp3_44100_128' : ui.format.value; }
@@ -2166,6 +2749,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderVoiceLibraries() {
+    if (state.ttsEngine !== 'elevenlabs') {
+      renderExternalEngineVoices();
+      return;
+    }
     const items = getPoolKeys();
     ensureVoiceFamilies();
     if (typeof updateCleanVoicesBadge === 'function') updateCleanVoicesBadge();
@@ -2230,28 +2817,45 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderMultiVoiceControls() {
     if (!ui.multiVoiceList || !ui.multiVoiceSummary) return;
     if (ui.multiVoicePanel) ui.multiVoicePanel.classList.toggle('hidden', !state.multiVoiceEnabled);
-    ensureVoiceFamilies();
     const checkedSet = new Set(state.multiVoiceIds || []);
     const query = ui.voiceSearch ? ui.voiceSearch.value.trim().toLowerCase() : '';
-    const items = [...state.voiceFamilies.values()]
-      .sort((a, b) => (a.category === 'premade' ? 1 : 0) - (b.category === 'premade' ? 1 : 0) || a.name.localeCompare(b.name))
-      .map(family => {
-        const routes = getVoiceRoutes(family.id, true);
-        const sources = new Set([...routes].filter(([key, id]) => getVoiceCache(key, id)?.access !== 'unavailable').map(([key]) => key));
-        return { id: family.id, name: family.name, category: family.category, apiCount: sources.size };
-      });
+    let items = [];
+    if (state.ttsEngine === 'elevenlabs') {
+      ensureVoiceFamilies();
+      items = [...state.voiceFamilies.values()]
+        .sort((a, b) => (a.category === 'premade' ? 1 : 0) - (b.category === 'premade' ? 1 : 0) || a.name.localeCompare(b.name))
+        .map(family => {
+          const routes = getVoiceRoutes(family.id, true);
+          const sources = new Set([...routes].filter(([key, id]) => getVoiceCache(key, id)?.access !== 'unavailable').map(([key]) => key));
+          return { id: family.id, name: family.name, category: family.category, meta: `${sources.size} API` };
+        });
+    } else if (state.ttsEngine === 'gemini') {
+      items = getActiveExternalVoiceItems().map(v => ({
+        id: v.id,
+        name: v.displayName.replace(/^[🎭✨☁️]\s*/, ''),
+        category: v.group === 'persona' ? 'persona' : 'premade',
+        meta: v.group === 'persona' ? '人设' : v.group === 'cloud' ? 'Cloud' : '原生'
+      }));
+    } else {
+      items = getActiveExternalVoiceItems().map(v => ({
+        id: v.id,
+        name: v.name,
+        category: 'premade',
+        meta: v.locale || 'Neural'
+      }));
+    }
     const knownIds = new Set(items.map(i => i.id));
     for (const id of checkedSet) {
       if (id && !knownIds.has(id)) {
-        items.unshift({ id, name: resolveVoiceDisplayName(id) || id, category: 'custom', apiCount: getVoiceRoutes(id).size });
+        items.unshift({ id, name: resolveVoiceDisplayName(id) || id, category: 'custom', meta: state.ttsEngine === 'elevenlabs' ? `${getVoiceRoutes(id).size} API` : '已选' });
       }
     }
-    const visible = items.filter(item => !query || checkedSet.has(item.id) || item.name.toLowerCase().includes(query) || item.id.toLowerCase().includes(query));
+    const visible = items.filter(item => !query || checkedSet.has(item.id) || item.name.toLowerCase().includes(query) || item.id.toLowerCase().includes(query) || String(item.meta || '').toLowerCase().includes(query));
     ui.multiVoiceList.replaceChildren();
     if (!visible.length) {
       const tip = document.createElement('div');
       tip.className = 'empty-tip';
-      tip.textContent = items.length ? '无匹配声音' : '暂无可用声音，请先汇总声音库';
+      tip.textContent = items.length ? '无匹配声音' : (state.ttsEngine === 'elevenlabs' ? '暂无可用声音，请先汇总声音库' : '暂无可用声音');
       ui.multiVoiceList.appendChild(tip);
     } else {
       for (const item of visible) {
@@ -2280,7 +2884,7 @@ document.addEventListener('DOMContentLoaded', () => {
         label.appendChild(nameSpan);
         const meta = document.createElement('span');
         meta.className = 'multi-voice-meta';
-        meta.textContent = `${item.apiCount} API`;
+        meta.textContent = item.meta || '';
         row.appendChild(label);
         row.appendChild(meta);
         ui.multiVoiceList.appendChild(row);
@@ -3283,6 +3887,18 @@ document.addEventListener('DOMContentLoaded', () => {
   ui.v3Stab.addEventListener('change', () => { chrome.storage.local.set({ xi_v3_stability: normalizeV3Stability(ui.v3Stab.value) }); updateStats(); });
   if (ui.boost) ui.boost.addEventListener('change', (e) => { chrome.storage.local.set({ 'xi_boost': e.target.checked }); updateStats(); });
   if (ui.voice) ui.voice.addEventListener('change', (e) => {
+    if (state.ttsEngine === 'gemini') {
+      state.geminiVoice = e.target.value;
+      chrome.storage.local.set({ gemini_voice: state.geminiVoice });
+      updateStats();
+      return;
+    }
+    if (state.ttsEngine === 'edge') {
+      state.edgeVoice = e.target.value;
+      chrome.storage.local.set({ edge_voice: state.edgeVoice });
+      updateStats();
+      return;
+    }
     preferredVoice = e.target.value;
     const family = state.voiceFamilies.get(e.target.value);
     chrome.storage.local.set({ xi_voice_family: family ? family.id : '', xi_voice: family ? [...family.voiceIds][0] : e.target.value });
@@ -3304,7 +3920,11 @@ document.addEventListener('DOMContentLoaded', () => {
     updateStats();
   }
 
-  if (ui.refresh) ui.refresh.addEventListener('click', () => scanVoiceLibraries(true));
+  if (ui.refresh) ui.refresh.addEventListener('click', () => {
+    if (state.ttsEngine === 'edge') return loadEdgeVoices(true);
+    if (state.ttsEngine === 'gemini') { renderExternalEngineVoices(); setStatus('✅ 已刷新 Gemini 音色目录'); return; }
+    scanVoiceLibraries(true);
+  });
 
   // ==========================================
   // 10. 卡片、智能时长与首句试听逻辑
@@ -3312,8 +3932,15 @@ document.addEventListener('DOMContentLoaded', () => {
   function buildPreviewSignature(firstSentence) {
     if (!firstSentence) return '';
     const voice = selectedVoiceId();
+    if (state.ttsEngine === 'gemini') {
+      return JSON.stringify({ engine: 'gemini', text: firstSentence, voice, model: state.geminiModel, style: state.geminiStyle, customPrompt: state.geminiCustomPrompt });
+    }
+    if (state.ttsEngine === 'edge') {
+      return JSON.stringify({ engine: 'edge', text: firstSentence, voice, rate: state.edgeRate, pitch: state.edgePitch });
+    }
     const model = ui.model.value;
     return JSON.stringify({
+      engine: 'elevenlabs',
       text: firstSentence,
       voice,
       customVoice: ui.customVoiceId.value.trim(),
@@ -3392,6 +4019,59 @@ document.addEventListener('DOMContentLoaded', () => {
     const rawText = card.querySelector('textarea').value.trim();
     const firstSentence = ElevenApiPool.extractFirstSentence(rawText);
     if (!firstSentence) return showError('请先输入文案后再试听第一句。');
+
+    if (state.ttsEngine === 'gemini' || state.ttsEngine === 'edge') {
+      const TtsProviders = window.ElevenTtsProviders;
+      if (!TtsProviders) return showError('扩展音频引擎模块未加载，请刷新插件重试。');
+      if (state.ttsEngine === 'gemini' && !state.geminiKeys.length) {
+        if (ui.geminiKeyDrawer) ui.geminiKeyDrawer.classList.remove('hidden');
+        return showError('请先填入至少 1 个 Gemini API Key 后再试听。');
+      }
+      const voice = selectedVoiceId();
+      if (!voice) return showError('请先选择一个声音。');
+      const signature = buildPreviewSignature(firstSentence);
+      if (card.previewCache && card.previewCache.key === signature && card.previewCache.blob) {
+        await playPreviewBlob(card, card.previewCache.blob, firstSentence, card.previewCache.account, true);
+        return;
+      }
+      const btn = card.querySelector('.task-preview');
+      previewRunning = true;
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ 合成中'; }
+      updateStats();
+      try {
+        setStatus(`🎧 正在合成首句试听 (${state.ttsEngine === 'gemini' ? 'Gemini' : '微软 Edge'})：${firstSentence}`);
+        const res = state.ttsEngine === 'gemini'
+          ? await TtsProviders.synthesizeGemini({
+            text: firstSentence,
+            voiceId: voice,
+            keys: state.geminiKeys,
+            model: state.geminiModel,
+            style: state.geminiStyle,
+            customPrompt: state.geminiCustomPrompt
+          })
+          : await TtsProviders.synthesizeEdge({
+            text: firstSentence,
+            voiceId: voice,
+            rate: state.edgeRate,
+            pitch: state.edgePitch
+          });
+        const label = state.ttsEngine === 'gemini' ? 'Gemini TTS' : '微软 Edge';
+        card.previewCache = { key: signature, blob: res.blob, account: label };
+        await playPreviewBlob(card, res.blob, firstSentence, label, false);
+      } catch (err) {
+        setStatus(`首句试听失败：${err.message || '未知错误'}`, 'error');
+        showError(`首句试听失败：${err.message || '请检查配置与网络连接。'}`);
+      } finally {
+        previewRunning = false;
+        if (btn && (!activePreview || activePreview.card !== card)) {
+          btn.disabled = false;
+          btn.textContent = '🔊 试听首句';
+        }
+        updateStats();
+      }
+      return;
+    }
+
     if (!getPoolKeys().length) return showError('请在设置中导入 API Key。');
     const voice = selectedVoiceId();
     const routes = getVoiceRoutes(voice);
@@ -3847,16 +4527,32 @@ document.addEventListener('DOMContentLoaded', () => {
     const readyCards = cards.filter(card => card.querySelector('textarea').value.trim() && ['pending', 'failed'].includes(card.dataset.status));
     const ready = readyCards.length > 0;
     const summary = state.poolSummary;
-    if (summary) ui.remainChars.textContent = `综合额度: ${ui.quotaDisplay.textContent} credits`;
+    if (state.ttsEngine === 'gemini') {
+      ui.remainChars.textContent = `✨ Gemini Key 池: ${state.geminiKeys.length} 个`;
+    } else if (state.ttsEngine === 'edge') {
+      ui.remainChars.textContent = '🌐 微软 Edge · 免费免 Key';
+    } else if (summary) {
+      ui.remainChars.textContent = `综合额度: ${ui.quotaDisplay.textContent} credits`;
+    }
     const multiTargets = state.multiVoiceEnabled ? getActiveMultiVoiceTargets() : [];
-    ui.genBtn.disabled = state.batchRunning || state.keyMaintenance || previewRunning || !ready || !getPoolKeys().length || (state.multiVoiceEnabled && !multiTargets.length);
+    const hasEngineCredentials = state.ttsEngine === 'edge'
+      ? true
+      : state.ttsEngine === 'gemini'
+        ? state.geminiKeys.length > 0
+        : getPoolKeys().length > 0;
+    const singleBtnText = state.ttsEngine === 'gemini'
+      ? '✨ Gemini 批量生成'
+      : state.ttsEngine === 'edge'
+        ? '🌐 微软语音批量生成'
+        : '开始自动生成';
+    ui.genBtn.disabled = state.batchRunning || state.keyMaintenance || previewRunning || !ready || !hasEngineCredentials || (state.multiVoiceEnabled && !multiTargets.length);
     ui.genBtn.textContent = state.batchRunning
       ? '自动生成中...'
       : state.pauseRequested
         ? '继续未完成文案'
         : state.multiVoiceEnabled
           ? (multiTargets.length > 0 ? `开始多声音生成 (${multiTargets.length}声·共${readyCards.length * multiTargets.length}条)` : '请至少勾选 1 个声音')
-          : '开始自动生成';
+          : singleBtnText;
     ui.genBtn.style.background = '';
   }
 
@@ -5622,9 +6318,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 🔄 GitHub 自动检查更新与提示下载
   const GITHUB_REPO = 'golsaysea/ElevenLabs-Batch-TTS-Pro';
-  const CURRENT_EXT_VERSION = '8.0.0';
+  const CURRENT_EXT_VERSION = '8.2.0';
   const REMOTE_MANIFEST_PATH = 'packages/elevenlabs-batch-pro/manifest.json';
-  const DEFAULT_ZIP_NAME = 'elevenlabs-batch-pro-v8.0.0.zip';
+  const DEFAULT_ZIP_NAME = 'elevenlabs-batch-pro-v8.2.0.zip';
   const checkUpdateBtn = document.getElementById('checkUpdateBtn');
   const githubUpdateBanner = document.getElementById('githubUpdateBanner');
   const githubUpdateText = document.getElementById('githubUpdateText');

@@ -1,19 +1,25 @@
 {
   "manifest_version": 3,
   "name": "ElevenLabs 批量工坊 (负载均衡版)",
-  "version": "8.1.0",
-  "description": "统一 API 池、综合额度、跨 API 账号一键复制/同步音色（兼容免费号）、音频效果、自动添加标签与批量开头标签、GitHub 自动更新提示。",
+  "version": "8.2.0",
+  "description": "统一 API 池、综合额度、支持 ElevenLabs / Google Gemini Key / 微软 Edge 免费神经语音三引擎切换、多选声音分文件夹批量生成、同步导出 SRT 字幕、跨账号同步音色、音频效果与 GitHub 自动更新提示。",
   "permissions": [
     "storage",
     "unlimitedStorage",
     "downloads",
     "system.display",
     "scripting",
-    "activeTab"
+    "activeTab",
+    "declarativeNetRequest"
   ],
   "host_permissions": [
     "https://api.elevenlabs.io/*",
-    "https://elevenlabs.io/*"
+    "https://elevenlabs.io/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://aiplatform.googleapis.com/*",
+    "https://texttospeech.googleapis.com/*",
+    "https://speech.platform.bing.com/*",
+    "wss://speech.platform.bing.com/*"
   ],
   "background": {
     "service_worker": "background.js"

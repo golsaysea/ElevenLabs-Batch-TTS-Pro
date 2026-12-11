@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <title>ElevenLabs 负载均衡工坊 8.1.0</title>
+  <title>ElevenLabs 负载均衡工坊 8.2.0</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
       <div class="sidebar-header">
         <div class="brand">
           <span class="logo-icon">🎙️</span>
-          <span class="logo-text">ElevenLabs <small>负载均衡 8.1.0</small></span>
+          <span class="logo-text">ElevenLabs <small>负载均衡 8.2.0</small></span>
         </div>
         <div class="header-actions">
           <button id="checkUpdateBtn" class="icon-btn-round" title="检查 GitHub 最新版本更新">🔄</button>
@@ -34,7 +34,93 @@
         </div>
       </div>
 
-      <div class="pool-overview">
+      <div class="engine-switcher" id="ttsEngineTabs" role="tablist" aria-label="配音引擎切换">
+        <button type="button" class="engine-tab active" data-engine="elevenlabs" role="tab" aria-selected="true" title="使用 ElevenLabs 多账号 API 池负载均衡生成">🎙️ ElevenLabs</button>
+        <button type="button" class="engine-tab" data-engine="gemini" role="tab" aria-selected="false" title="使用 Google Gemini API Key 生成（30原生+24人设+48 Cloud）">✨ Gemini</button>
+        <button type="button" class="engine-tab" data-engine="edge" role="tab" aria-selected="false" title="使用微软 Edge 免费在线神经语音（免 Key · 原生 MP3 + SRT）">🌐 微软 Edge</button>
+      </div>
+
+      <div id="geminiEnginePanel" class="provider-panel hidden">
+        <div class="provider-panel-head">
+          <span class="provider-badge gemini">✨ Google Gemini Key</span>
+          <span id="geminiKeyCountBadge" class="provider-meta">0 个 Key</span>
+          <button type="button" id="toggleGeminiKeysBtn" class="btn-text-small">管理 Key</button>
+        </div>
+        <div id="geminiKeyDrawer" class="provider-drawer">
+          <div class="provider-drawer-head">
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="provider-link">🔑 获取免费 Gemini Key</a>
+            <span class="provider-hint">每行一个，自动轮询防限流</span>
+          </div>
+          <textarea id="geminiKeysInput" class="provider-key-textarea" rows="3" placeholder="粘贴一个或多个 Google AI Studio Gemini API Key（每行一个）..."></textarea>
+          <div class="provider-btn-row">
+            <button type="button" id="saveGeminiKeysBtn" class="btn-text-small">💾 保存 Keys</button>
+            <button type="button" id="testGeminiKeysBtn" class="btn-text-small">🧪 测试可用性</button>
+          </div>
+          <div id="geminiKeyTestStatus" class="provider-status-text" aria-live="polite"></div>
+        </div>
+        <div class="provider-field">
+          <label for="geminiModelSelect">Gemini TTS 模型</label>
+          <select id="geminiModelSelect">
+            <option value="gemini-2.5-flash-preview-tts" selected>Gemini 2.5 Flash TTS (极速推荐)</option>
+            <option value="gemini-2.5-pro-preview-tts">Gemini 2.5 Pro TTS (高质量)</option>
+          </select>
+        </div>
+        <div class="provider-field">
+          <label for="geminiCategorySelect">音色分类筛选</label>
+          <select id="geminiCategorySelect">
+            <option value="all" selected>全部音色 (24人设 + 30原生 + 52 Cloud)</option>
+            <option value="persona">🎭 精选场景人设 (24)</option>
+            <option value="native">✨ Gemini 原生音色 (30)</option>
+            <option value="cloud">☁️ Google Cloud 音色 (52)</option>
+          </select>
+        </div>
+        <div class="provider-field">
+          <label for="geminiStyleSelect">语气风格预设</label>
+          <select id="geminiStyleSelect">
+            <option value="natural" selected>自然默认 (跟随人设/原声)</option>
+            <option value="calm">🙏 虔诚温暖沉稳 (Calm & Reverent)</option>
+            <option value="upbeat">🔥 活力激情感染 (Upbeat & Energetic)</option>
+            <option value="narrative">📖 沉浸故事旁白 (Storytelling)</option>
+            <option value="gentle">🌙 温柔轻声治愈 (Soft & Gentle)</option>
+          </select>
+        </div>
+        <div class="provider-field">
+          <label for="geminiCustomPrompt">自定义导演风格提示词 (可选)</label>
+          <input type="text" id="geminiCustomPrompt" placeholder="例如：Speak slowly in a warm prayer tone">
+        </div>
+      </div>
+
+      <div id="edgeEnginePanel" class="provider-panel hidden">
+        <div class="provider-panel-head">
+          <span class="provider-badge edge">🌐 微软 Edge 免费语音</span>
+          <span id="edgeVoiceCountBadge" class="provider-meta">免 Key</span>
+        </div>
+        <div class="provider-field">
+          <label for="edgeLocaleSelect">语言筛选</label>
+          <select id="edgeLocaleSelect">
+            <option value="all" selected>全部语言 (300+ 神经语音)</option>
+            <option value="zh">🇨🇳 中文 (普通话/粤语/台湾)</option>
+            <option value="en">🇺🇸 英语 (美/英/澳/加等)</option>
+            <option value="ja">🇯🇵 日语 (ja-JP)</option>
+            <option value="ko">🇰🇷 韩语 (ko-KR)</option>
+            <option value="es">🇪🇸 西班牙语 (es-*)</option>
+            <option value="pt">🇧🇷 葡萄牙语 (pt-*)</option>
+            <option value="fr">🇫🇷 法语 (fr-*)</option>
+            <option value="de">🇩🇪 德语 (de-*)</option>
+            <option value="it">🇮🇹 意大利语 (it-*)</option>
+          </select>
+        </div>
+        <div class="slider-item">
+          <div class="lbl"><label for="edgeRate">微软语速 (Rate)</label> <span class="val-tag" id="valEdgeRate">+0%</span></div>
+          <input type="range" id="edgeRate" min="-50" max="100" step="5" value="0">
+        </div>
+        <div class="slider-item">
+          <div class="lbl"><label for="edgePitch">微软音调 (Pitch)</label> <span class="val-tag" id="valEdgePitch">+0Hz</span></div>
+          <input type="range" id="edgePitch" min="-50" max="50" step="2" value="0">
+        </div>
+      </div>
+
+      <div class="pool-overview elevenlabs-only">
         <div class="pool-overview-label">
           <div class="status-dot"></div>
           <span>综合剩余额度</span>
@@ -43,7 +129,7 @@
         <div id="poolApiCount" class="pool-api-count">0 个 API</div>
       </div>
 
-      <div class="quick-key-section">
+      <div class="quick-key-section elevenlabs-only">
         <div class="input-with-action">
           <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" class="btn-icon-link" title="获取 Key">🔑</a>
           <input type="password" id="quickKeyInput" placeholder="粘贴 Key / xi-api-key: ... 回车即用...">
@@ -70,11 +156,13 @@
       <div class="divider"></div>
 
       <div class="pool-controls">
-        <div class="section-header-row">
-          <label>账号池状态</label>
-          <button id="scanPoolBtn" class="btn-text-small" title="刷新 API 池额度">扫描额度</button>
+        <div class="elevenlabs-only">
+          <div class="section-header-row">
+            <label>账号池状态</label>
+            <button id="scanPoolBtn" class="btn-text-small" title="刷新 API 池额度">扫描额度</button>
+          </div>
+          <div id="poolSummary" class="pool-summary" aria-live="polite">暂无 API</div>
         </div>
-        <div id="poolSummary" class="pool-summary" aria-live="polite">暂无 API</div>
         <div class="pool-concurrency">
           <label for="poolConcurrency">同时生成</label>
           <select id="poolConcurrency">
@@ -89,12 +177,12 @@
       <div class="control-group">
         <div class="voice-label-row">
           <label style="margin:0;">Voice (选择声音)</label>
-          <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
+          <div class="elevenlabs-only" style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
             <button id="syncVoicesBtn" type="button" class="btn-voice-clean" title="一键通过 API 复制/同步当前音色到其他所有账号（免费版账号自动通过官方 Voice Design 创建同名音色）">🔁 同步音色</button>
             <button id="cleanVoicesBtn" type="button" class="btn-voice-clean" title="一键清理重名声音或复制错的声音">🧹 清理声音</button>
           </div>
         </div>
-        <div class="voice-priority-control">
+        <div class="voice-priority-control elevenlabs-only">
           <label for="voicePriorityPolicy">系统声音额度</label>
           <select id="voicePriorityPolicy">
             <option value="prefer" selected>系统账号优先，不够再补位</option>
@@ -102,7 +190,7 @@
           </select>
           <div id="voicePrioritySummary" role="status"></div>
         </div>
-        <div class="account-wrapper">
+        <div class="account-wrapper elevenlabs-only">
           <button type="button" class="voice-account-selector" id="accountCard" title="选择模型查询账号，声音列表保留全部已汇总账号">
             <span class="account-name" id="currentAliasDisplay">查询账号：未配置</span>
             <span class="dropdown-icon">▼</span>
@@ -112,9 +200,9 @@
         <div class="voice-control-box">
           <div class="row">
             <select id="voiceSelect"><option value="">请先配置 Key</option></select>
-            <button id="refreshVoices" class="icon-btn-small" title="刷新全部账号声音库">🔄</button>
+            <button id="refreshVoices" class="icon-btn-small" title="刷新当前引擎声音列表">🔄</button>
           </div>
-          <div class="input-with-action" style="margin-top:2px;">
+          <div class="input-with-action elevenlabs-only" style="margin-top:2px;">
              <input type="text" id="customVoiceId" class="voice-id-input" placeholder="粘贴 Voice ID (优先使用)">
              <button id="checkVoiceIdBtn" class="btn-icon-secondary" title="验证并选中">✔️</button>
           </div>
@@ -145,17 +233,17 @@
             <span>🏷️ 文件名带上声音名称</span>
           </label>
         </div>
-        <div class="voice-pool-controls">
+        <div class="voice-pool-controls elevenlabs-only">
           <button id="scanVoiceLibrariesBtn" class="btn-text-small">汇总声音库</button>
           <button id="scanVoicePoolBtn" class="btn-text-small">扫描声音权限</button>
         </div>
-        <div id="voiceLibrarySummary" class="voice-library-summary" role="status"></div>
-        <div class="voice-pool-controls">
+        <div id="voiceLibrarySummary" class="voice-library-summary elevenlabs-only" role="status"></div>
+        <div class="voice-pool-controls elevenlabs-only">
           <span id="voicePoolSummary" role="status"></span>
         </div>
       </div>
 
-      <div class="control-group">
+      <div class="control-group elevenlabs-only">
         <label>Model (选择模型)</label>
         <div class="row">
           <select id="modelSelect">
@@ -170,7 +258,7 @@
         </div>
       </div>
 
-      <div class="sliders-area">
+      <div class="sliders-area elevenlabs-only">
         <div class="control-group" id="v3-stability-control" style="display:none">
           <label for="v3Stability">V3 Stability (稳定性模式)</label>
           <select id="v3Stability">
@@ -203,9 +291,9 @@
         </div>
       </div>
 
-      <div class="divider"></div>
+      <div class="divider elevenlabs-only"></div>
 
-      <div class="control-group audio-effects-group" id="audioEffectsSection">
+      <div class="control-group audio-effects-group elevenlabs-only" id="audioEffectsSection">
         <div class="section-header-row" style="margin-bottom:4px;">
           <label style="margin:0;">音频效果 (Audio Effects)</label>
           <button type="button" id="refreshAudioEffectsBtn" class="btn-text-small" title="从 ElevenLabs 官方同步最新效果预设目录">同步效果</button>
@@ -263,7 +351,7 @@
         </div>
       </div>
 
-      <div class="control-group">
+      <div class="control-group elevenlabs-only">
         <label>Output Format (格式)</label>
         <select id="formatSelect">
           <option value="mp3_44100_128" selected>MP3 - 标准 (128k)</option>
@@ -281,6 +369,10 @@
         <div class="toggle-row">
           <label for="autoDelete" style="font-weight:bold; cursor:pointer; font-size:11px;">✅ 生成完自动删除文案</label>
           <input type="checkbox" id="autoDelete" checked>
+        </div>
+        <div class="toggle-row" style="margin-top: 6px;">
+          <label for="exportSrtToggle" title="勾选后，生成音频时会同步在同目录导出对应的 .srt 字幕文件（默认关闭）" style="font-weight:bold; cursor:pointer; font-size:11px;">📝 同步导出 .srt 字幕</label>
+          <input type="checkbox" id="exportSrtToggle">
         </div>
         <div class="toggle-row" style="margin-top: 6px;">
           <label for="autoCheckUpdate" title="打开插件时自动连接 GitHub 检查是否有新版本并提示下载更新" style="font-weight:bold; cursor:pointer; font-size:11px;">🔄 自动检查 GitHub 更新提示</label>
@@ -748,6 +840,7 @@
   <script src="api-keys.js"></script>
   <script src="voice-index.js"></script>
   <script src="audio-store.js"></script>
+  <script src="tts-providers.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

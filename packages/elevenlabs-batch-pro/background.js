@@ -1,5 +1,80 @@
 let isCreating = false;
 
+const EDGE_TTS_CHROMIUM_MAJOR = '143';
+const EDGE_TTS_UA = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${EDGE_TTS_CHROMIUM_MAJOR}.0.0.0 Safari/537.36 Edg/${EDGE_TTS_CHROMIUM_MAJOR}.0.0.0`;
+const EDGE_TTS_RULE_WS = 9101;
+const EDGE_TTS_RULE_VOICES = 9102;
+
+function generateEdgeMuid() {
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+async function installEdgeTtsDnrRules() {
+  if (!chrome?.declarativeNetRequest?.updateSessionRules) return { ok: false, skipped: true };
+  const muid = generateEdgeMuid();
+  await chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: [EDGE_TTS_RULE_WS, EDGE_TTS_RULE_VOICES],
+    addRules: [
+      {
+        id: EDGE_TTS_RULE_WS,
+        priority: 1,
+        action: {
+          type: 'modifyHeaders',
+          requestHeaders: [
+            { header: 'Origin', operation: 'set', value: 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold' },
+            { header: 'User-Agent', operation: 'set', value: EDGE_TTS_UA },
+            { header: 'Pragma', operation: 'set', value: 'no-cache' },
+            { header: 'Cache-Control', operation: 'set', value: 'no-cache' },
+            { header: 'Cookie', operation: 'set', value: `muid=${muid};` }
+          ]
+        },
+        condition: {
+          urlFilter: '||speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1',
+          resourceTypes: ['websocket']
+        }
+      },
+      {
+        id: EDGE_TTS_RULE_VOICES,
+        priority: 1,
+        action: {
+          type: 'modifyHeaders',
+          requestHeaders: [
+            { header: 'User-Agent', operation: 'set', value: EDGE_TTS_UA }
+          ]
+        },
+        condition: {
+          urlFilter: '||speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list',
+          resourceTypes: ['xmlhttprequest', 'other']
+        }
+      }
+    ]
+  });
+  return { ok: true };
+}
+
+if (chrome?.runtime?.onInstalled?.addListener) {
+  chrome.runtime.onInstalled.addListener(() => { installEdgeTtsDnrRules().catch(() => {}); });
+}
+if (chrome?.runtime?.onStartup?.addListener) {
+  chrome.runtime.onStartup.addListener(() => { installEdgeTtsDnrRules().catch(() => {}); });
+}
+if (chrome?.runtime?.onMessage?.addListener) {
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg && msg.type === 'ensureEdgeTtsRules') {
+      installEdgeTtsDnrRules()
+        .then(res => sendResponse(res))
+        .catch(err => sendResponse({ ok: false, error: err && err.message ? err.message : String(err) }));
+      return true;
+    }
+  });
+}
+
 chrome.action.onClicked.addListener(async () => {
   // 如果正在创建中，阻止第二次点击，防止双开
   if (isCreating) return; 
