@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ElevenLabs 批量工坊 (负载均衡版)",
-  "version": "8.2.3",
-  "description": "统一 API 池、综合额度、支持 ElevenLabs / Google 免 Key 与 Gemini 3.8 Key / 微软 Edge 免费神经语音三引擎切换、多选声音分文件夹批量生成、同步导出 SRT 字幕、跨账号同步音色、音频效果与 GitHub 自动更新提示。",
+  "version": "8.2.4",
+  "description": "统一 API 池、综合额度、支持 ElevenLabs（默认隐藏仅 1 API 的声音）/ Google 免 Key 与新版 AQ.·AIza Gemini 3.8 Key / 微软 Edge 免费神经语音三引擎切换、多选声音分文件夹批量生成、同步导出 SRT 字幕与 GitHub 自动更新提示。",
   "permissions": [
     "storage",
     "unlimitedStorage",

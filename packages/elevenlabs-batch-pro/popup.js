@@ -66,6 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
     multiVoiceSyncCurBtn: getEl('multiVoiceSyncCurBtn'),
     autoVoiceSubfolder: getEl('autoVoiceSubfolder'),
     includeVoiceInName: getEl('includeVoiceInName'),
+    hideSingleApiVoices: getEl('hideSingleApiVoices'),
     model: getEl('modelSelect'),
     refreshModels: getEl('refreshModels'),
     format: getEl('formatSelect'), 
@@ -297,6 +298,7 @@ document.addEventListener('DOMContentLoaded', () => {
     multiVoiceIdsByEngine: { elevenlabs: [], gemini: [], edge: [] },
     autoVoiceSubfolder: true,
     includeVoiceInName: false,
+    hideSingleApiVoices: true,
     ttsEngine: 'elevenlabs',
     activeKeyTab: 'elevenlabs',
     exportSrt: false,
@@ -631,6 +633,8 @@ document.addEventListener('DOMContentLoaded', () => {
       state.multiVoiceIds = state.multiVoiceIdsByEngine[state.ttsEngine] || [];
       state.autoVoiceSubfolder = res.auto_voice_subfolder !== false;
       state.includeVoiceInName = Boolean(res.include_voice_in_name);
+      state.hideSingleApiVoices = res.hide_single_api_voices !== false;
+      if (ui.hideSingleApiVoices) ui.hideSingleApiVoices.checked = state.hideSingleApiVoices;
       state.exportSrt = Boolean(res.export_srt);
       state.geminiKeyItems = normalizeGeminiKeyItems(res.gemini_api_key_items, res.gemini_api_keys);
       state.geminiKeys = state.geminiKeyItems.map(item => item.key);
@@ -2329,17 +2333,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const seen = new Set();
     const out = [];
     const addEntry = (rawKey, rawAlias = '') => {
-      const parsed = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(rawKey) : [String(rawKey || '').trim()].filter(Boolean);
-      for (const k of parsed) {
+      const parsedEntries = window.ElevenTtsProviders && typeof window.ElevenTtsProviders.parseGeminiKeyEntries === 'function'
+        ? window.ElevenTtsProviders.parseGeminiKeyEntries(rawKey)
+        : (window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(rawKey) : [String(rawKey || '').trim()].filter(Boolean)).map(k => ({ key: k, alias: '' }));
+      for (const entry of parsedEntries) {
+        const k = entry && entry.key ? entry.key : '';
         if (!k || seen.has(k)) continue;
         seen.add(k);
-        out.push({ alias: String(rawAlias || `Gemini ${out.length + 1}`).trim(), key: k });
+        const resolvedAlias = String(rawAlias || entry.alias || `Gemini ${out.length + 1}`).trim();
+        out.push({ alias: resolvedAlias, key: k });
       }
     };
     if (Array.isArray(rawItems)) {
       for (const item of rawItems) {
         if (typeof item === 'string') addEntry(item);
-        else if (item && typeof item === 'object') addEntry(item.key || item.apiKey || item.api_key, item.alias || item.name || '');
+        else if (item && typeof item === 'object') addEntry(item.key || item.apiKey || item.api_key || item.token || '', item.alias || item.name || item.label || '');
       }
     }
     const extra = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(fallbackKeys) : [];
@@ -2526,11 +2534,14 @@ document.addEventListener('DOMContentLoaded', () => {
   function syncUnsavedGeminiKeysFromSidebar(silent = true) {
     if (!ui.geminiKeysInput || !window.ElevenTtsProviders) return false;
     const raw = ui.geminiKeysInput.value;
-    const parsed = window.ElevenTtsProviders.parseGeminiKeys(raw);
+    const entries = typeof window.ElevenTtsProviders.parseGeminiKeyEntries === 'function'
+      ? window.ElevenTtsProviders.parseGeminiKeyEntries(raw)
+      : window.ElevenTtsProviders.parseGeminiKeys(raw).map(k => ({ alias: '', key: k }));
+    const parsed = entries.map(e => e.key);
     const same = parsed.length === state.geminiKeys.length && parsed.every((k, i) => k === state.geminiKeys[i]);
     if (same) return false;
     const aliasMap = new Map(state.geminiKeyItems.map(item => [item.key, item.alias]));
-    state.geminiKeyItems = parsed.map((k, idx) => ({ alias: aliasMap.get(k) || `Gemini ${idx + 1}`, key: k }));
+    state.geminiKeyItems = entries.map((e, idx) => ({ alias: aliasMap.get(e.key) || e.alias || `Gemini ${idx + 1}`, key: e.key }));
     if (ui.geminiKeyDrawer) ui.geminiKeyDrawer.dataset.userOpened = '1';
     persistGeminiKeyItems(false);
     if (!silent && ui.geminiKeyTestStatus) {
@@ -2553,17 +2564,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const addGeminiKeyFromModal = () => {
       if (state.batchRunning) return;
       const raw = ui.newGeminiKeyVal ? ui.newGeminiKeyVal.value.trim() : '';
-      const parsed = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(raw) : [];
-      if (!parsed.length) return showError('未识别到有效的 Gemini API Key（通常以 AIza 开头）。');
+      const entries = window.ElevenTtsProviders && typeof window.ElevenTtsProviders.parseGeminiKeyEntries === 'function'
+        ? window.ElevenTtsProviders.parseGeminiKeyEntries(raw)
+        : (window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(raw) : []).map(k => ({ alias: '', key: k }));
+      if (!entries.length) return showError('未识别到有效的 Gemini API Key（支持新版 AQ. 或旧版 AIza 开头）。');
       const baseAlias = ui.newGeminiKeyAlias ? ui.newGeminiKeyAlias.value.trim() : '';
       let added = 0;
       let skipped = 0;
-      parsed.forEach((k, i) => {
-        if (state.geminiKeyItems.some(x => x.key === k)) { skipped++; return; }
+      entries.forEach((entry, i) => {
+        if (state.geminiKeyItems.some(x => x.key === entry.key)) { skipped++; return; }
         const alias = baseAlias
-          ? (parsed.length > 1 ? `${baseAlias} ${i + 1}` : baseAlias)
-          : `Gemini ${state.geminiKeyItems.length + 1}`;
-        state.geminiKeyItems.push({ alias, key: k });
+          ? (entries.length > 1 ? `${baseAlias} ${i + 1}` : baseAlias)
+          : (entry.alias || `Gemini ${state.geminiKeyItems.length + 1}`);
+        state.geminiKeyItems.push({ alias, key: entry.key });
         added++;
       });
       if (ui.newGeminiKeyAlias) ui.newGeminiKeyAlias.value = '';
@@ -2632,6 +2645,8 @@ document.addEventListener('DOMContentLoaded', () => {
           const data = JSON.parse(text.replace(/^\uFEFF/, ''));
           const arr = Array.isArray(data) ? data : (data.gemini_api_key_items || data.gemini_api_keys || data.tts_keys || data.keys || [data]);
           imported = normalizeGeminiKeyItems(arr);
+        } else if (window.ElevenTtsProviders && typeof window.ElevenTtsProviders.parseGeminiKeyEntries === 'function') {
+          imported = window.ElevenTtsProviders.parseGeminiKeyEntries(text);
         } else {
           const lines = text.split(/\r\n|\n/).map(l => l.trim()).filter(Boolean);
           for (const line of lines) {
@@ -2838,23 +2853,28 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   if (ui.saveGeminiKeysBtn && ui.geminiKeysInput) {
     ui.saveGeminiKeysBtn.addEventListener('click', () => {
-      const parsed = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(ui.geminiKeysInput.value) : [];
+      const entries = window.ElevenTtsProviders && typeof window.ElevenTtsProviders.parseGeminiKeyEntries === 'function'
+        ? window.ElevenTtsProviders.parseGeminiKeyEntries(ui.geminiKeysInput.value)
+        : (window.ElevenTtsProviders ? window.ElevenTtsProviders.parseGeminiKeys(ui.geminiKeysInput.value) : []).map(k => ({ alias: '', key: k }));
       const aliasMap = new Map(state.geminiKeyItems.map(item => [item.key, item.alias]));
-      state.geminiKeyItems = parsed.map((k, idx) => ({ alias: aliasMap.get(k) || `Gemini ${idx + 1}`, key: k }));
+      state.geminiKeyItems = entries.map((e, idx) => ({ alias: aliasMap.get(e.key) || e.alias || `Gemini ${idx + 1}`, key: e.key }));
       if (ui.geminiKeyDrawer) delete ui.geminiKeyDrawer.dataset.userOpened;
       persistGeminiKeyItems(true);
       if (state.ttsEngine === 'gemini') renderExternalEngineVoices();
-      if (ui.geminiKeyTestStatus) ui.geminiKeyTestStatus.textContent = parsed.length ? `✅ 已保存 ${parsed.length} 个 Gemini Key` : '已清空 Gemini Keys';
-      setStatus(parsed.length ? `✅ 已保存 ${parsed.length} 个 Gemini API Key` : '已清空 Gemini API Key');
+      if (ui.geminiKeyTestStatus) ui.geminiKeyTestStatus.textContent = entries.length ? `✅ 已保存 ${entries.length} 个 Gemini Key` : '已清空 Gemini Keys';
+      setStatus(entries.length ? `✅ 已保存 ${entries.length} 个 Gemini API Key` : '已清空 Gemini API Key');
     });
   }
   if (ui.testGeminiKeysBtn) {
     ui.testGeminiKeysBtn.addEventListener('click', async () => {
       if (!window.ElevenTtsProviders) return;
-      const parsed = window.ElevenTtsProviders.parseGeminiKeys(ui.geminiKeysInput ? ui.geminiKeysInput.value : state.geminiKeys);
-      if (!parsed.length) return showError('请先粘贴至少 1 个 Gemini API Key。');
+      const entries = typeof window.ElevenTtsProviders.parseGeminiKeyEntries === 'function'
+        ? window.ElevenTtsProviders.parseGeminiKeyEntries(ui.geminiKeysInput ? ui.geminiKeysInput.value : state.geminiKeys)
+        : window.ElevenTtsProviders.parseGeminiKeys(ui.geminiKeysInput ? ui.geminiKeysInput.value : state.geminiKeys).map(k => ({ alias: '', key: k }));
+      const parsed = entries.map(e => e.key);
+      if (!parsed.length) return showError('请先粘贴至少 1 个 Gemini API Key（支持 AQ. / AIza 开头）。');
       const aliasMap = new Map(state.geminiKeyItems.map(item => [item.key, item.alias]));
-      state.geminiKeyItems = parsed.map((k, idx) => ({ alias: aliasMap.get(k) || `Gemini ${idx + 1}`, key: k }));
+      state.geminiKeyItems = entries.map((e, idx) => ({ alias: aliasMap.get(e.key) || e.alias || `Gemini ${idx + 1}`, key: e.key }));
       persistGeminiKeyItems(false);
       ui.testGeminiKeysBtn.disabled = true;
       if (ui.geminiKeyTestStatus) ui.geminiKeyTestStatus.textContent = `⏳ 正在测试 ${parsed.length} 个 Gemini Key...`;
@@ -3125,6 +3145,18 @@ document.addEventListener('DOMContentLoaded', () => {
     for (const key of state.voiceLibraries.keys()) if (!allowed.has(key)) setVoiceLibrary(key, null);
   }
 
+  function shouldHideSingleApiVoices(items = getPoolKeys()) {
+    if (!state.hideSingleApiVoices) return false;
+    if (!Array.isArray(items) || items.length < 2) return false;
+    let scannedOk = 0;
+    for (const item of items) {
+      const lib = state.voiceLibraries.get(item.key);
+      if (lib && !lib.error) scannedOk++;
+      if (scannedOk >= 2) return true;
+    }
+    return false;
+  }
+
   function renderVoiceLibraries() {
     if (state.ttsEngine !== 'elevenlabs') {
       renderExternalEngineVoices();
@@ -3139,9 +3171,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const ts = state.voiceLibraries.get(item.key)?.ts;
       return ts && Date.now() - ts >= 900000;
     }).length;
-    ui.voiceLibrarySummary.textContent = libraryProgress
-      ? `汇总 ${libraryProgress.done}/${libraryProgress.total} 个 API · ${state.voiceFamilies.size} 个声音 · 查询失败 ${libraryProgress.failed}`
-      : `${state.voiceFamilies.size} 个声音 · 已查询 ${cached}/${items.length} 个 API${failed ? ' · 查询失败 ' + failed : ''}${stale ? ' · 旧缓存 ' + stale : ''}`;
+    const hideSingleApi = shouldHideSingleApiVoices(items);
     state.voiceList = [...state.voiceCatalog.values()].map(entry => {
       const voice = entry.sources.get(state.currentKey) || entry.sources.values().next().value;
       return { ...voice, sources: entry.sources };
@@ -3153,15 +3183,33 @@ document.addEventListener('DOMContentLoaded', () => {
       if (family) selected = family.id;
       else if (state.voiceCatalog.has(selected)) selected = '';
     }
-    const options = [...state.voiceFamilies.values()].sort((a, b) => a.name.localeCompare(b.name)).filter(family => !query || family.id === selected ||
-      family.name.toLowerCase().includes(query) || [...family.voiceIds].some(id => id.toLowerCase().includes(query))).map(family => {
+    let hiddenSingleApiCount = 0;
+    const familyEntries = [...state.voiceFamilies.values()].sort((a, b) => a.name.localeCompare(b.name)).map(family => {
       const routes = getVoiceRoutes(family.id, true);
       const sources = new Set([...routes].filter(([key, id]) => getVoiceCache(key, id)?.access !== 'unavailable').map(([key]) => key));
+      return { family, sources };
+    });
+    const visibleFamilies = familyEntries.filter(({ sources }) => {
+      if (hideSingleApi && sources.size <= 1) {
+        hiddenSingleApiCount++;
+        return false;
+      }
+      return true;
+    });
+    const visibleFamilyIds = new Set(visibleFamilies.map(({ family }) => family.id));
+    if (hideSingleApi && selected && state.voiceFamilies.has(selected) && !visibleFamilyIds.has(selected)) {
+      selected = visibleFamilies[0] ? visibleFamilies[0].family.id : '';
+    }
+    ui.voiceLibrarySummary.textContent = libraryProgress
+      ? `汇总 ${libraryProgress.done}/${libraryProgress.total} 个 API · ${state.voiceFamilies.size} 个声音 · 查询失败 ${libraryProgress.failed}`
+      : `${visibleFamilies.length} 个声音${hiddenSingleApiCount ? `（已隐藏 ${hiddenSingleApiCount} 个单 API 声音）` : ''} · 已查询 ${cached}/${items.length} 个 API${failed ? ' · 查询失败 ' + failed : ''}${stale ? ' · 旧缓存 ' + stale : ''}`;
+    const options = visibleFamilies.filter(({ family }) => !query || family.id === selected ||
+      family.name.toLowerCase().includes(query) || [...family.voiceIds].some(id => id.toLowerCase().includes(query))).map(({ family, sources }) => {
       const quota = voiceQuota(sources);
       return { id: family.id, category: family.category, voiceIds: [...family.voiceIds],
         label: `${family.name} · ${sources.size} API · 已知 ${quota.remaining.toLocaleString()} credits` };
     });
-    if (selected && !options.some(option => option.id === selected)) {
+    if (selected && !options.some(option => option.id === selected) && !(hideSingleApi && state.voiceFamilies.has(selected))) {
       options.unshift({ id: selected, category: 'personal', voiceIds: /^[A-Za-z0-9_-]+$/.test(selected) ? [selected] : [], label: selected.startsWith('own:') ? decodeURIComponent(selected.slice(4)) + ' · 待汇总' : selected + ' · 待核验' });
     }
     const signature = JSON.stringify(options);
@@ -3180,11 +3228,16 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       for (const group of groups.values()) if (group.children.length) ui.voice.appendChild(group);
       if (!options.length) {
-        const empty = document.createElement('option'); empty.value = ''; empty.textContent = items.length ? '尚无声音，汇总声音库或填写 ID' : '请先配置 Key'; ui.voice.appendChild(empty);
+        const empty = document.createElement('option'); empty.value = '';
+        empty.textContent = hiddenSingleApiCount
+          ? `已隐藏 ${hiddenSingleApiCount} 个仅 1 API 的声音（取消上方勾选可显示）`
+          : (items.length ? '尚无声音，汇总声音库或填写 ID' : '请先配置 Key');
+        ui.voice.appendChild(empty);
       }
-      if (selected) ui.voice.value = selected;
+      if (selected && options.some(o => o.id === selected)) ui.voice.value = selected;
+      else if (options.length) ui.voice.value = options[0].id;
       preferredVoice = ui.voice.value;
-    } else if (selected && ui.voice.value !== selected) {
+    } else if (selected && ui.voice.value !== selected && options.some(o => o.id === selected)) {
       ui.voice.value = selected;
       preferredVoice = selected;
     }
@@ -3197,6 +3250,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const checkedSet = new Set(state.multiVoiceIds || []);
     const query = ui.voiceSearch ? ui.voiceSearch.value.trim().toLowerCase() : '';
     let items = [];
+    const hideSingleApi = state.ttsEngine === 'elevenlabs' && shouldHideSingleApiVoices();
+    const hiddenFamilyIds = new Set();
     if (state.ttsEngine === 'elevenlabs') {
       ensureVoiceFamilies();
       items = [...state.voiceFamilies.values()]
@@ -3204,8 +3259,13 @@ document.addEventListener('DOMContentLoaded', () => {
         .map(family => {
           const routes = getVoiceRoutes(family.id, true);
           const sources = new Set([...routes].filter(([key, id]) => getVoiceCache(key, id)?.access !== 'unavailable').map(([key]) => key));
+          if (hideSingleApi && sources.size <= 1) {
+            hiddenFamilyIds.add(family.id);
+            return null;
+          }
           return { id: family.id, name: family.name, category: family.category, meta: `${sources.size} API` };
-        });
+        })
+        .filter(Boolean);
     } else if (state.ttsEngine === 'gemini') {
       items = getActiveExternalVoiceItems().map(v => ({
         id: v.id,
@@ -3223,7 +3283,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const knownIds = new Set(items.map(i => i.id));
     for (const id of checkedSet) {
-      if (id && !knownIds.has(id)) {
+      if (id && !knownIds.has(id) && !hiddenFamilyIds.has(id)) {
         items.unshift({ id, name: resolveVoiceDisplayName(id) || id, category: 'custom', meta: state.ttsEngine === 'elevenlabs' ? `${getVoiceRoutes(id).size} API` : '已选' });
       }
     }
@@ -3324,6 +3384,16 @@ document.addEventListener('DOMContentLoaded', () => {
     ui.autoVoiceSubfolder.addEventListener('change', () => {
       state.autoVoiceSubfolder = Boolean(ui.autoVoiceSubfolder.checked);
       saveMultiVoicePrefs();
+    });
+  }
+  if (ui.hideSingleApiVoices) {
+    ui.hideSingleApiVoices.addEventListener('change', () => {
+      state.hideSingleApiVoices = Boolean(ui.hideSingleApiVoices.checked);
+      chrome.storage.local.set({ hide_single_api_voices: state.hideSingleApiVoices });
+      voiceOptionsSignature = '';
+      renderVoiceLibraries();
+      renderVoicePoolSummary();
+      updateStats();
     });
   }
   if (ui.includeVoiceInName) {
@@ -6716,9 +6786,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 🔄 GitHub 自动检查更新与提示下载
   const GITHUB_REPO = 'golsaysea/ElevenLabs-Batch-TTS-Pro';
-  const CURRENT_EXT_VERSION = '8.2.3';
+  const CURRENT_EXT_VERSION = '8.2.4';
   const REMOTE_MANIFEST_PATH = 'packages/elevenlabs-batch-pro/manifest.json';
-  const DEFAULT_ZIP_NAME = 'elevenlabs-batch-pro-v8.2.3.zip';
+  const DEFAULT_ZIP_NAME = 'elevenlabs-batch-pro-v8.2.4.zip';
   const checkUpdateBtn = document.getElementById('checkUpdateBtn');
   const githubUpdateBanner = document.getElementById('githubUpdateBanner');
   const githubUpdateText = document.getElementById('githubUpdateText');

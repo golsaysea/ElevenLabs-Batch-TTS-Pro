@@ -1,11 +1,10 @@
-# Release v8.2.3
+# Release v8.2.4
 
 ## 修复与新增功能 (What's New)
 
-- **🌐 补齐 Google 免费免 Key 直连语音（52 语种 · 无需 Key 直接生成）**：
-  - 在「✨ Google」引擎下新增 **52 种语言/口音** 的免费免 Key 音色（含普通话、台湾国语、香港粤语、美/英/澳英语、日/韩/西/法/德等），**无需填写任何 API Key 即可直接点击「🔊 试听首句」和「🌐 Google 免费批量生成」**，并支持长文案按句号智能分段无缝拼接完整 `.mp3` 与同步 `.srt` 字幕。
-  - 当尚未配置 Gemini Key 时默认自动选中「🌐 免Key直连 · 中文 - 普通话」，不再出现按钮全灰无法点击的情况。
-- **✨ 升级 Gemini TTS 到 2026 最新免费模型 (`gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts`)**：
-  - 替换即将关停的旧版 `gemini-2.5-flash-preview-tts` 默认值，新增 **`gemini-3.8-flash-tts`**（旗舰免费推荐）与 **`gemini-3.8-flash-lite-tts`**（极速批量免费），内置免费模型自动回退链（不再误回退到付费 Pro），遇到风格提示词导致无音频时自动降级纯文本重试，并对 429 限流/地区限制给出清晰中文诊断。
-- **⚡ 左侧粘贴 Gemini Key 即刻自动生效**：
-  - 粘贴免费 Gmail 领取的 Gemini API Key（`AIza...`）后自动识别保存并解锁所有拟真音色与按钮，不必再担心忘记点「💾 保存 Keys」。
+- **🔑 全面兼容 Google AI Studio 新版 `AQ.` + 旧版 `AIza` Gemini API Key**：
+  - **修复 `Agent Platform API has not been used` 报错**：Google AI Studio 新签发的免费密钥已切换为 `AQ.` 开头；本次升级将 `AQ.` 与 `AIza` 统一优先路由至免费 Developer API（`generativelanguage.googleapis.com`，携带 `x-goog-api-key` 请求头），仅对真正属于企业 Vertex AI Express 的密钥自动回退 `aiplatform.googleapis.com`，不再把免费新版 `AQ.` Key 错发到企业云接口。
+  - **新版密钥智能识别与批量导入**：侧边栏粘贴框、全局设置单条/批量添加栏与 `📥 导入`（`.txt` / `.csv` / `.env` / `.json` / 表格复制）全面支持精准提取 `AQ.[A-Za-z0-9._-]{20,}` 与 `AIza...`，同时自动保留同行的备注/邮箱名称，并在所有错误日志中对 `AQ.` 密钥自动打码脱敏。
+- **🙈 ElevenLabs 默认隐藏「仅 1 个 API Key」的声音**：
+  - 在账号池包含 2 个及以上已汇总账号时，主声音下拉框与「🎭 多选声音批量生成」列表默认过滤掉 `可用 API ≤ 1` 的零散声音，仅展示多账号共享声音；状态栏同步显示 `已隐藏 N 个单 API 声音`。
+  - 声音区配备默认勾选的 `🙈 隐藏仅 1 API 的声音` 开关（随时可取消勾选查看单号声音或执行 `🔁 同步音色`，且不影响 `🧹 清理声音` 弹窗）；单号或尚未完成 2 个号汇总时自动暂不隐藏，避免下拉框变空。

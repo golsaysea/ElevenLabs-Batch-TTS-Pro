@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <title>ElevenLabs 负载均衡工坊 8.2.3</title>
+  <title>ElevenLabs 负载均衡工坊 8.2.4</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
       <div class="sidebar-header">
         <div class="brand">
           <span class="logo-icon">🎙️</span>
-          <span class="logo-text">ElevenLabs <small>负载均衡 8.2.3</small></span>
+          <span class="logo-text">ElevenLabs <small>负载均衡 8.2.4</small></span>
         </div>
         <div class="header-actions">
           <button id="checkUpdateBtn" class="icon-btn-round" title="检查 GitHub 最新版本更新">🔄</button>
@@ -51,7 +51,7 @@
             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="provider-link">🔑 免费邮箱领 Gemini Key</a>
             <span class="provider-hint">免Key音色直接用；贴Key自动生效</span>
           </div>
-          <textarea id="geminiKeysInput" class="provider-key-textarea" rows="3" placeholder="可选：粘贴免费 Gmail 获取的 Gemini API Key（AIza开头，每行一个，粘贴即自动生效）..."></textarea>
+          <textarea id="geminiKeysInput" class="provider-key-textarea" rows="3" placeholder="可选：粘贴免费 Gmail 获取的 Gemini API Key（支持新版 AQ. 与旧版 AIza 开头，可带备注或每行一个，粘贴即自动生效）..."></textarea>
           <div class="provider-btn-row">
             <button type="button" id="saveGeminiKeysBtn" class="btn-text-small">💾 保存 Keys</button>
             <button type="button" id="testGeminiKeysBtn" class="btn-text-small">🧪 测试可用性</button>
@@ -212,6 +212,10 @@
           </div>
         </div>
         <input id="voiceSearch" class="voice-id-input" type="search" placeholder="搜索声音名称 / Voice ID" aria-label="搜索声音" style="margin-top:8px;">
+        <label class="multi-voice-option elevenlabs-only" style="margin-top:6px;" title="当账号池有 2 个及以上已汇总账号时，自动隐藏仅 1 个 API Key 的声音（取消勾选可临时查看并同步）">
+          <input type="checkbox" id="hideSingleApiVoices" checked>
+          <span>🙈 隐藏仅 1 API 的声音</span>
+        </label>
         <div class="multi-voice-box">
           <div class="multi-voice-toolbar">
             <label class="multi-voice-check" title="开启后可同时勾选多个声音，填写一份文案即可自动为每个声音单独建文件夹并分别生成音频">
@@ -515,7 +519,7 @@
             </div>
             <div class="add-key-form">
               <input type="text" id="newGeminiKeyAlias" placeholder="备注" style="width:24%">
-              <input type="password" id="newGeminiKeyVal" placeholder="粘贴单个或多个 Gemini Key">
+              <input type="password" id="newGeminiKeyVal" placeholder="粘贴单个或多个 Gemini Key（支持 AQ. / AIza）">
               <button id="saveNewGeminiKeyBtn" type="button" class="btn-solid-small">添加</button>
             </div>
           </div>

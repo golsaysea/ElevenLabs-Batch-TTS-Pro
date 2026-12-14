@@ -261,7 +261,8 @@
   function redactSecrets(text) {
     return String(text || '')
       .replace(/AIza[0-9A-Za-z_-]{20,}/g, '[REDACTED_GEMINI_KEY]')
-      .replace(/key=[0-9A-Za-z_-]{16,}/gi, 'key=[REDACTED]');
+      .replace(/AQ\.[0-9A-Za-z._-]{20,}/g, '[REDACTED_GEMINI_KEY]')
+      .replace(/key=[0-9A-Za-z._-]{16,}/gi, 'key=[REDACTED]');
   }
 
   function maskSecretKey(key) {
@@ -270,11 +271,58 @@
     return `${k.slice(0, 6)}...${k.slice(-4)}`;
   }
 
+  function cleanCandidateGeminiKey(candidate) {
+    return String(candidate || '')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .trim()
+      .replace(/^["'`(<[{]+|["'`)>\]}.,;:]+$/g, '');
+  }
+
+  function extractGeminiKeysFromLine(line) {
+    const found = [];
+    const seen = new Set();
+    const push = (val) => {
+      const k = cleanCandidateGeminiKey(val);
+      if (!k || k.length < 16 || /\s/.test(k) || k.includes('@') || /^https?:\/\//i.test(k)) return;
+      if (!seen.has(k)) {
+        seen.add(k);
+        found.push(k);
+      }
+    };
+
+    const text = String(line || '').trim();
+    if (!text) return found;
+
+    // 1) Match all modern Google AI Studio AQ. keys and legacy AIza keys anywhere on the line
+    const prefixedMatches = text.match(/(?:AQ\.[0-9A-Za-z._-]{20,}|AIza[0-9A-Za-z_-]{20,})/g);
+    if (prefixedMatches && prefixedMatches.length) {
+      for (const m of prefixedMatches) push(m);
+      return found;
+    }
+
+    // 2) Match labeled env/header formats
+    const labeled = text.match(/(?:GEMINI_API_KEY|GOOGLE_API_KEY|VERTEX_API_KEY|API_KEY|X-Goog-Api-Key)\s*[:=]\s*["'`]?([A-Za-z0-9._-]{16,})/i);
+    if (labeled) {
+      push(labeled[1]);
+      return found;
+    }
+
+    // 3) Fallback: inspect whitespace/CSV-separated tokens for raw API keys (skip emails/URLs/headers)
+    const tokens = text.split(/[\s,;\t]+/).filter(Boolean);
+    for (const rawTok of tokens) {
+      const tok = cleanCandidateGeminiKey(rawTok);
+      if (/^[A-Za-z0-9._-]{24,}$/.test(tok) && !tok.includes('@') && !/^https?:\/\//i.test(tok) && !/^[A-Za-z_-]+$/.test(tok)) {
+        push(tok);
+      }
+    }
+    return found;
+  }
+
   function parseGeminiKeys(raw) {
     const seen = new Set();
     const out = [];
     const pushKey = (candidate) => {
-      const k = String(candidate || '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim().replace(/^["'`]+|["'`]+$/g, '');
+      const k = cleanCandidateGeminiKey(candidate);
       if (!k || k.length < 16 || /\s/.test(k)) return;
       if (!seen.has(k)) {
         seen.add(k);
@@ -284,8 +332,14 @@
 
     if (Array.isArray(raw)) {
       for (const item of raw) {
-        if (typeof item === 'string') pushKey(item);
-        else if (item && typeof item === 'object') pushKey(item.key || item.apiKey || item.api_key);
+        if (typeof item === 'string') {
+          for (const k of extractGeminiKeysFromLine(item)) pushKey(k);
+        } else if (item && typeof item === 'object') {
+          const val = item.key || item.apiKey || item.api_key || item.token || item.value;
+          if (val) {
+            for (const k of extractGeminiKeysFromLine(val)) pushKey(k);
+          }
+        }
       }
       return out;
     }
@@ -296,29 +350,79 @@
       try {
         const parsed = JSON.parse(str);
         if (Array.isArray(parsed)) return parseGeminiKeys(parsed);
+        if (parsed && Array.isArray(parsed.gemini_api_key_items)) return parseGeminiKeys(parsed.gemini_api_key_items);
+        if (parsed && Array.isArray(parsed.gemini_api_keys)) return parseGeminiKeys(parsed.gemini_api_keys);
         if (parsed && Array.isArray(parsed.keys)) return parseGeminiKeys(parsed.keys);
         if (parsed && Array.isArray(parsed.tts_keys)) return parseGeminiKeys(parsed.tts_keys);
       } catch (_) {}
     }
 
-    const lines = str.split(/[\r\n,;]+/);
+    const lines = str.split(/[\r\n;]+/);
     for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      const aizMatch = trimmed.match(/AIza[0-9A-Za-z_-]{20,}/);
-      if (aizMatch) {
-        pushKey(aizMatch[0]);
-        continue;
-      }
-      const labeled = trimmed.match(/(?:GEMINI_API_KEY|GOOGLE_API_KEY|API_KEY|X-Goog-Api-Key)\s*[:=]\s*["'`]?([A-Za-z0-9._-]{16,})/i);
-      if (labeled) {
-        pushKey(labeled[1]);
-        continue;
-      }
-      const token = trimmed.split(/\s+/)[0];
-      if (/^[A-Za-z0-9._-]{20,}$/.test(token)) pushKey(token);
+      for (const k of extractGeminiKeysFromLine(line)) pushKey(k);
     }
     return out;
+  }
+
+  function parseGeminiKeyEntries(raw) {
+    const seen = new Set();
+    const entries = [];
+    const add = (key, alias = '') => {
+      const cleanKey = cleanCandidateGeminiKey(key);
+      if (!cleanKey || cleanKey.length < 16 || /\s/.test(cleanKey) || seen.has(cleanKey)) return;
+      seen.add(cleanKey);
+      const cleanAlias = String(alias || '')
+        .replace(/^["'`\s,:=\t-]+|["'`\s,:=\t-]+$/g, '')
+        .slice(0, 48);
+      entries.push({ alias: cleanAlias, key: cleanKey });
+    };
+
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (typeof item === 'string') {
+          for (const e of parseGeminiKeyEntries(item)) add(e.key, e.alias);
+        } else if (item && typeof item === 'object') {
+          const rawKey = item.key || item.apiKey || item.api_key || item.token || item.value || '';
+          const rawAlias = item.alias || item.name || item.label || item.email || '';
+          const keys = extractGeminiKeysFromLine(rawKey);
+          for (const k of keys) add(k, rawAlias);
+        }
+      }
+      return entries;
+    }
+
+    const str = String(raw || '').trim();
+    if (!str) return entries;
+    if ((str.startsWith('[') && str.endsWith(']')) || (str.startsWith('{') && str.endsWith('}'))) {
+      try {
+        const parsed = JSON.parse(str);
+        if (Array.isArray(parsed)) return parseGeminiKeyEntries(parsed);
+        const list = parsed.gemini_api_key_items || parsed.gemini_api_keys || parsed.tts_keys || parsed.keys || (parsed.key || parsed.apiKey || parsed.api_key ? [parsed] : null);
+        if (Array.isArray(list)) return parseGeminiKeyEntries(list);
+      } catch (_) {}
+    }
+
+    const lines = str.split(/\r\n|\n/);
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const keys = extractGeminiKeysFromLine(trimmed);
+      if (!keys.length) continue;
+      if (keys.length === 1) {
+        const key = keys[0];
+        let remainder = trimmed.replace(key, ' ');
+        remainder = remainder
+          .replace(/(?:GEMINI_API_KEY|GOOGLE_API_KEY|VERTEX_API_KEY|API_KEY|X-Goog-Api-Key)\s*[:=]?/gi, ' ')
+          .replace(/^[\s,"'`\t:;-]+|[\s,"'`\t:;-]+$/g, '');
+        const aliasParts = remainder.split(/[\t,;]+/).map(s => s.replace(/^["'`\s]+|["'`\s]+$/g, '')).filter(Boolean);
+        const candidateAlias = aliasParts[0] || '';
+        const ignoredHeader = /^(key|api[_ -]?key|gemini|token|状态|备注)$/i.test(candidateAlias);
+        add(key, ignoredHeader ? '' : candidateAlias);
+      } else {
+        for (const k of keys) add(k, '');
+      }
+    }
+    return entries;
   }
 
   function base64ToUint8Array(base64) {
@@ -409,25 +513,35 @@
     }).join('\n');
   }
 
-  function buildGeminiEndpoint(apiKey, modelId) {
+  function buildGeminiEndpoints(apiKey, modelId) {
     const key = String(apiKey || '').trim();
     const safeModel = encodeURIComponent(modelId || DEFAULT_GEMINI_TTS_MODEL);
-    if (key.startsWith('AIza')) {
-      return {
-        url: `https://generativelanguage.googleapis.com/v1beta/models/${safeModel}:generateContent`,
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': key
-        }
-      };
-    }
-    return {
-      url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${safeModel}:generateContent`,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': key
-      }
+    const headers = {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': key
     };
+    const developerEndpoint = {
+      kind: 'developer',
+      url: `https://generativelanguage.googleapis.com/v1beta/models/${safeModel}:generateContent`,
+      headers
+    };
+    if (key.startsWith('AIza')) {
+      return [developerEndpoint];
+    }
+    // Modern Google AI Studio keys start with AQ. and target generativelanguage.googleapis.com first;
+    // keep aiplatform.googleapis.com only as secondary fallback for genuine Vertex AI Express keys.
+    return [
+      developerEndpoint,
+      {
+        kind: 'vertex',
+        url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${safeModel}:generateContent`,
+        headers
+      }
+    ];
+  }
+
+  function buildGeminiEndpoint(apiKey, modelId) {
+    return buildGeminiEndpoints(apiKey, modelId)[0];
   }
 
   function resolveGeminiModelChain(model) {
@@ -465,7 +579,10 @@
       return `Gemini 免费 Key 配额受限/已达上限（免费版每个项目约 3 次/分、10 次/天；或当前代理地区不支持）。建议换不同谷歌邮箱的免费 Key、切欧美/日新节点，或直接改选「🌐 免Key直连」音色。原始信息：${raw.slice(0, 140)}`;
     }
     if (status === 400 && (lower.includes('api key') || lower.includes('api_key_invalid'))) {
-      return `Gemini API Key 无效，请检查是否复制完整（以 AIza 开头）。原始信息：${raw.slice(0, 120)}`;
+      return `Gemini API Key 无效，请检查是否复制完整（支持新版 AQ. 或旧版 AIza 开头）。原始信息：${raw.slice(0, 120)}`;
+    }
+    if (lower.includes('aiplatform.googleapis.com') || lower.includes('agent platform api')) {
+      return `当前密钥被 Google 识别为企业 Vertex 项目且未启用 Agent Platform API；建议直接使用 Google AI Studio 免费 Key（AQ. 或 AIza 开头），或改选「🌐 免Key直连」音色。原始信息：${raw.slice(0, 120)}`;
     }
     if (status === 403 && (lower.includes('location') || lower.includes('region') || lower.includes('country'))) {
       return `当前网络地区暂不支持 Gemini API，请切换至美国/日本/新加坡等节点，或直接改选「🌐 免Key直连」音色。原始信息：${raw.slice(0, 120)}`;
@@ -610,9 +727,11 @@
 
   async function callGeminiNativeOnce({ text, voiceName, apiKey, modelId, promptPrefix = '', signal, fetchImpl }) {
     const doFetch = fetchImpl || fetch;
-    const runSingle = async (prefixToUse) => {
+    const endpoints = buildGeminiEndpoints(apiKey, modelId);
+
+    const runEndpoint = async (endpoint, prefixToUse) => {
       const promptText = prefixToUse ? `${prefixToUse}${text}` : text;
-      const { url, headers } = buildGeminiEndpoint(apiKey, modelId);
+      const { url, headers } = endpoint;
       const body = {
         contents: [{ parts: [{ text: promptText }] }],
         generationConfig: {
@@ -647,6 +766,7 @@
         }
         const err = new Error(redactSecrets(errMsg));
         err.status = resp.status;
+        err.endpointKind = endpoint.kind;
         throw err;
       }
 
@@ -656,6 +776,7 @@
         const reason = data?.candidates?.[0]?.finishReason || data?.promptFeedback?.blockReason || '';
         const err = new Error(reason ? `Gemini TTS 未返回音频 (${reason})` : 'Gemini TTS 未返回音频数据');
         err.noAudio = true;
+        err.endpointKind = endpoint.kind;
         throw err;
       }
 
@@ -683,13 +804,36 @@
       };
     };
 
-    try {
-      return await runSingle(promptPrefix);
-    } catch (err) {
-      if (err && err.noAudio && promptPrefix) {
-        return await runSingle('');
+    const runWithPromptFallback = async (endpoint) => {
+      try {
+        return await runEndpoint(endpoint, promptPrefix);
+      } catch (err) {
+        if (err && err.noAudio && promptPrefix) {
+          return await runEndpoint(endpoint, '');
+        }
+        throw err;
       }
-      throw err;
+    };
+
+    try {
+      return await runWithPromptFallback(endpoints[0]);
+    } catch (primaryErr) {
+      if (!primaryErr || primaryErr.name === 'AbortError' || endpoints.length < 2) throw primaryErr;
+      const status = Number(primaryErr.status || 0);
+      const msg = String(primaryErr.message || '').toLowerCase();
+      const isRegionBlocked = status === 403 && (msg.includes('location') || msg.includes('region') || msg.includes('country'));
+      const canTryVertex = !isRegionBlocked && (status === 400 || status === 401 || status === 403);
+      if (!canTryVertex) throw primaryErr;
+      try {
+        return await runWithPromptFallback(endpoints[1]);
+      } catch (vertexErr) {
+        const vMsg = String(vertexErr?.message || '').toLowerCase();
+        // If Vertex fails because Agent Platform API isn't enabled, preserve the primary AI Studio error
+        if (vMsg.includes('aiplatform.googleapis.com') || vMsg.includes('has not been used in project') || vMsg.includes('agent platform api')) {
+          throw primaryErr;
+        }
+        throw vertexErr;
+      }
     }
   }
 
@@ -1486,7 +1630,10 @@
     resolveGeminiModelChain,
     splitTextForGoogleTranslate,
     buildGeminiVoiceCatalog,
+    buildGeminiEndpoint,
+    buildGeminiEndpoints,
     parseGeminiKeys,
+    parseGeminiKeyEntries,
     maskSecretKey,
     redactSecrets,
     base64ToUint8Array,
