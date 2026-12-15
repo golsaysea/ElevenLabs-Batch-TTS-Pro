@@ -4,12 +4,17 @@ Chrome Manifest V3 扩展程序：支持 ElevenLabs 批量语音合成 (TTS)、*
 
 ## 包含版本 (Packages)
 
-- `packages/elevenlabs-batch-pro` — **多账号 API 池智能负载均衡版** (`v8.2.4`)
+- `packages/elevenlabs-batch-pro` — **多账号 API 池智能负载均衡版** (`v8.3.0`)
 - `packages/elevenlabs-batch-standard` — **经典多 Key 标准版** (`v6.10.0`)
 
 ## 核心功能亮点 (Key Features)
 
-- **🚀 三引擎自由切换：ElevenLabs + Google Gemini Key + 微软 Edge 免费神经语音 (`v8.2.0` 新增，仅 Pro 版)**
+- **🚀 四引擎自由切换：ElevenLabs + Google + 微软 Edge + 免信用卡免费 Key 三大平台 (`v8.3.0` 重磅升级，仅 Pro 版)**
+  - **🆓 免信用卡「免费 Key」三合一引擎 (`v8.3.0` 新增)**：顶部新增第 4 个页签 `🆓 免费 Key`，一键切换三家不看谷歌脸色、免信用卡即可免费领 Key 的国际大厂：
+    - **🔊 Speechify API**：免信用卡每月永久免费 **33–50 万字符**（Simba 3.5 支持中文+英文等 48 种语言且**允许商用**），支持在线拉取完整声音库、真实 `speech_marks` 毫秒级时间轴 `.srt`、自动适应 1次/秒 限速与多 Key 轮换；
+    - **🎭 Inworld AI (`TTS-2` / `TTS-2 Flash`)**：免信用卡每月约 **70 分钟**免费配音，支持 **200+ 语言（含中英文）**与超拟真情感表现，支持在线拉取工作区音色（含自定义克隆音色）与长文本自动分段无缝拼接 `.mp3`；
+    - **⚡ Deepgram (`Aura-2`)**：免信用卡注册即送 **$200 不过期赠金（≈666 万字符）**，自动从官方公开接口拉取 **90+ Aura-2 专业语音**（英/日/西/法/德/意/荷出海配音首选），支持语速微调与长文案无缝拼接 `.mp3`；
+    - 三家全部接入 **⚙️ 全局设置 -> 🔑 API 密钥管理 -> 🆓 免费 Key** 分类页签，支持免扣费测试 Key、带备注粘贴/批量导入/CSV 导出、`Config.json` 完整备份与多 Key 轮询防限流。
   - **✨ Google 免 Key 直连 & Gemini 3.8 Key 语音生成 (`v8.2.3` 升级)**：
     - **🌐 Google 免费免 Key 直连（52 语种）**：无需任何 API Key，选即直接试听与批量生成（支持普通话、台湾国语、粤语、美/英/澳英语、日韩西法德等 52 种语言/口音，长文案自动智能分句无缝拼接成完整 `.mp3` + `.srt`）；
     - **✨ Gemini 3.8 免费 Key 拟真音色 (`v8.2.4` 全面兼容新版 `AQ.` + 旧版 `AIza` 双格式)**：免费 Gmail 在 Google AI Studio 领的新版 `AQ.` 与旧版 `AIza` Key 统一优先走免费 Developer API (`generativelanguage.googleapis.com`)，彻底解决 `Agent Platform API has not been used` 报错；支持带备注文本 / `.txt` / `.csv` / `.env` / `.json` 批量提取识别与脱敏打码，支持最新 **`gemini-3.8-flash-tts`** / **`gemini-3.8-flash-lite-tts`** 免费模型及多模型自动回退、24 个精选场景人设 + 30 个原生音色 + 52 个 Cloud 音色、多 Key 轮询与纯前端封装 `.wav`。

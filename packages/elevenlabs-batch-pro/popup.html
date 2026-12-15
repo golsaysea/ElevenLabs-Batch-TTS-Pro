@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <title>ElevenLabs 负载均衡工坊 8.2.4</title>
+  <title>ElevenLabs 负载均衡工坊 8.3.0</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
       <div class="sidebar-header">
         <div class="brand">
           <span class="logo-icon">🎙️</span>
-          <span class="logo-text">ElevenLabs <small>负载均衡 8.2.4</small></span>
+          <span class="logo-text">ElevenLabs <small>负载均衡 8.3.0</small></span>
         </div>
         <div class="header-actions">
           <button id="checkUpdateBtn" class="icon-btn-round" title="检查 GitHub 最新版本更新">🔄</button>
@@ -38,6 +38,7 @@
         <button type="button" class="engine-tab active" data-engine="elevenlabs" role="tab" aria-selected="true" title="使用 ElevenLabs 多账号 API 池负载均衡生成">🎙️ ElevenLabs</button>
         <button type="button" class="engine-tab" data-engine="gemini" role="tab" aria-selected="false" title="使用 Google 免费免 Key 语音（52 语种直接生成）或免费 Gmail 领取的 Gemini 3.8 API Key（30原生+24人设+52 Cloud）">✨ Google</button>
         <button type="button" class="engine-tab" data-engine="edge" role="tab" aria-selected="false" title="使用微软 Edge 免费在线神经语音（免 Key · 原生 MP3 + SRT）">🌐 微软 Edge</button>
+        <button type="button" class="engine-tab" data-engine="freekey" role="tab" aria-selected="false" title="免信用卡领取的三大免费 API Key 引擎：Speechify（月免33-50万字可商用）/ Inworld TTS-2（月免70分超拟真）/ Deepgram Aura-2（送$200≈666万字）">🆓 免费 Key</button>
       </div>
 
       <div id="geminiEnginePanel" class="provider-panel hidden">
@@ -121,6 +122,60 @@
         <div class="slider-item">
           <div class="lbl"><label for="edgePitch">微软音调 (Pitch)</label> <span class="val-tag" id="valEdgePitch">+0Hz</span></div>
           <input type="range" id="edgePitch" min="-50" max="50" step="2" value="0">
+        </div>
+      </div>
+
+      <div id="freeKeyEnginePanel" class="provider-panel hidden">
+        <div class="provider-panel-head">
+          <span id="freeKeyProviderBadge" class="provider-badge freekey">🆓 Speechify</span>
+          <span id="freeKeyCountBadge" class="provider-meta">0 个 Key</span>
+          <button type="button" id="toggleFreeKeysBtn" class="btn-text-small">管理 Key</button>
+        </div>
+        <div class="provider-field">
+          <label for="freeKeyProviderSelect">免信用卡免费 Key 平台</label>
+          <select id="freeKeyProviderSelect">
+            <option value="speechify" selected>🔊 Speechify (免卡 · 33-50万字/月 · 中英可商用)</option>
+            <option value="inworld">🎭 Inworld TTS-2 (免卡 · ~70分/月 · 中英超拟真)</option>
+            <option value="deepgram">⚡ Deepgram Aura-2 (免卡 · 送$200≈666万字 · 英日欧)</option>
+          </select>
+        </div>
+        <div id="freeKeyDrawer" class="provider-drawer">
+          <div class="provider-drawer-head">
+            <a id="freeKeySignupLink" href="https://platform.speechify.ai/api-keys" target="_blank" rel="noopener noreferrer" class="provider-link">🔑 免卡领 Speechify Key</a>
+            <span id="freeKeyHint" class="provider-hint">免信用卡 · 每月免费 33–50 万字 · 允许商用</span>
+          </div>
+          <textarea id="freeKeysInput" class="provider-key-textarea" rows="3" placeholder="粘贴 Speechify API Key（每行一个，支持 备注,Key；粘贴即自动生效）..."></textarea>
+          <div class="provider-btn-row">
+            <button type="button" id="saveFreeKeysBtn" class="btn-text-small">💾 保存 Keys</button>
+            <button type="button" id="testFreeKeysBtn" class="btn-text-small">🧪 测试可用性</button>
+          </div>
+          <div id="freeKeyTestStatus" class="provider-status-text" aria-live="polite"></div>
+        </div>
+        <div id="freeKeyModelField" class="provider-field">
+          <label for="freeKeyModelSelect">语音模型</label>
+          <select id="freeKeyModelSelect">
+            <option value="simba-3.5" selected>Simba 3.5 (多语 48 语含中文 · ~33.3万字/月免费)</option>
+            <option value="simba-3.2">Simba 3.2 (英语旗舰 · 50万字/月免费)</option>
+            <option value="simba-3.0">Simba 3.0 (6 语种 · 50万字/月免费)</option>
+          </select>
+        </div>
+        <div id="freeKeyLocaleField" class="provider-field">
+          <label for="freeKeyLocaleSelect">语言筛选</label>
+          <select id="freeKeyLocaleSelect">
+            <option value="all" selected>全部语言</option>
+            <option value="en">🇺🇸 英语 (en-*)</option>
+            <option value="zh">🇨🇳 中文 (zh-*)</option>
+            <option value="ja">🇯🇵 日语 (ja-*)</option>
+            <option value="es">🇪🇸 西班牙语 (es-*)</option>
+            <option value="fr">🇫🇷 法语 (fr-*)</option>
+            <option value="de">🇩🇪 德语 (de-*)</option>
+            <option value="it">🇮🇹 意大利语 (it-*)</option>
+            <option value="nl">🇳🇱 荷兰语 (nl-*)</option>
+          </select>
+        </div>
+        <div id="freeKeySpeedField" class="slider-item hidden">
+          <div class="lbl"><label for="deepgramSpeed">Deepgram 语速 (Speed)</label> <span class="val-tag" id="valDeepgramSpeed">1.00x</span></div>
+          <input type="range" id="deepgramSpeed" min="0.7" max="1.5" step="0.05" value="1">
         </div>
       </div>
 
@@ -470,11 +525,12 @@
         <div class="setting-section">
           <div class="section-header-row">
              <div class="section-title">🔑 API 密钥管理</div>
-             <div><button id="importKeysBtn" class="btn-text-small">📥 导入</button><input type="file" id="keyFileInput" accept=".txt,.csv,.env,.json" style="display:none"><input type="file" id="geminiKeyFileInput" accept=".txt,.csv,.env,.json" style="display:none"></div>
+             <div><button id="importKeysBtn" class="btn-text-small">📥 导入</button><input type="file" id="keyFileInput" accept=".txt,.csv,.env,.json" style="display:none"><input type="file" id="geminiKeyFileInput" accept=".txt,.csv,.env,.json" style="display:none"><input type="file" id="freeKeyFileInput" accept=".txt,.csv,.env,.json" style="display:none"></div>
           </div>
           <div class="key-category-tabs" id="apiKeyCategoryTabs" role="tablist" aria-label="API 密钥分类">
             <button type="button" class="key-cat-tab active" data-key-tab="elevenlabs" role="tab" aria-selected="true">🎙️ ElevenLabs <span id="elKeyTabCount" class="key-tab-badge">0</span></button>
             <button type="button" class="key-cat-tab" data-key-tab="gemini" role="tab" aria-selected="false">✨ Gemini <span id="geminiKeyTabCount" class="key-tab-badge">0</span></button>
+            <button type="button" class="key-cat-tab" data-key-tab="freekey" role="tab" aria-selected="false">🆓 免费 Key <span id="freeKeyTabCount" class="key-tab-badge">0</span></button>
           </div>
           <div class="key-manager-box" id="elevenlabsKeyManagerPane">
             <div class="key-list-toolbar">
@@ -521,6 +577,30 @@
               <input type="text" id="newGeminiKeyAlias" placeholder="备注" style="width:24%">
               <input type="password" id="newGeminiKeyVal" placeholder="粘贴单个或多个 Gemini Key（支持 AQ. / AIza）">
               <button id="saveNewGeminiKeyBtn" type="button" class="btn-solid-small">添加</button>
+            </div>
+          </div>
+          <div class="key-manager-box hidden" id="freeKeyManagerPane">
+            <div class="freekey-sub-tabs" id="freeKeySubTabs" role="tablist" aria-label="免费 Key 平台切换">
+              <button type="button" class="freekey-sub-tab active" data-free-provider="speechify" role="tab" aria-selected="true">🔊 Speechify <span id="speechifyKeySubCount" class="key-tab-badge">0</span></button>
+              <button type="button" class="freekey-sub-tab" data-free-provider="inworld" role="tab" aria-selected="false">🎭 Inworld <span id="inworldKeySubCount" class="key-tab-badge">0</span></button>
+              <button type="button" class="freekey-sub-tab" data-free-provider="deepgram" role="tab" aria-selected="false">⚡ Deepgram <span id="deepgramKeySubCount" class="key-tab-badge">0</span></button>
+            </div>
+            <div class="key-list-toolbar">
+              <input id="freeKeySearch" type="search" aria-label="搜索免费平台 API" placeholder="搜索备注、尾号或状态">
+              <button id="modalTestFreeKeysBtn" class="btn-text-small" type="button" title="逐个免扣费检测当前平台所有 Key">🧪 批量测试</button>
+              <button id="renameFreeKeysBtn" class="btn-text-small" type="button" title="按当前顺序一键重命名">顺序重命名</button>
+              <button id="clearFreeKeysBtn" class="btn-text-small cleanup-key-button" type="button" title="清空当前平台全部 Key">清空</button>
+            </div>
+            <div id="freeKeyModalStatus" class="provider-status-text" role="status"></div>
+            <div class="key-list-scrollable" id="freeKeyListContainer"></div>
+            <div class="key-pagination">
+              <span id="freeKeyListCount">0 个 Key</span>
+              <a id="freeKeyModalSignupLink" href="https://platform.speechify.ai/api-keys" target="_blank" rel="noopener noreferrer" class="provider-link" style="font-size:11px;">🔑 免卡领 Speechify Key</a>
+            </div>
+            <div class="add-key-form">
+              <input type="text" id="newFreeKeyAlias" placeholder="备注" style="width:24%">
+              <input type="password" id="newFreeKeyVal" placeholder="粘贴单个或多个 API Key">
+              <button id="saveNewFreeKeyBtn" type="button" class="btn-solid-small">添加</button>
             </div>
           </div>
         </div>

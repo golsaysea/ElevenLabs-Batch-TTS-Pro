@@ -262,6 +262,7 @@
     return String(text || '')
       .replace(/AIza[0-9A-Za-z_-]{20,}/g, '[REDACTED_GEMINI_KEY]')
       .replace(/AQ\.[0-9A-Za-z._-]{20,}/g, '[REDACTED_GEMINI_KEY]')
+      .replace(/((?:Bearer|Basic|Token)\s+)[A-Za-z0-9._+/=-]{12,}/gi, '$1[REDACTED_KEY]')
       .replace(/key=[0-9A-Za-z._-]{16,}/gi, 'key=[REDACTED]');
   }
 
@@ -1617,6 +1618,695 @@
     throw new Error(baseMsg);
   }
 
+  // ==========================================
+  // 3. 免信用卡免费 Key 三大引擎：Speechify / Inworld TTS-2 / Deepgram Aura-2
+  // ==========================================
+  const FREEKEY_PROVIDERS = {
+    speechify: {
+      id: 'speechify',
+      name: 'Speechify',
+      shortLabel: 'Speechify',
+      signupUrl: 'https://platform.speechify.ai/api-keys',
+      signupText: '🔑 免卡领 Speechify Key',
+      hint: '免信用卡 · 每月免费 33–50 万字 · 中英 48 语 · 允许商用',
+      placeholder: '粘贴 Speechify API Key（每行一个，支持 备注,Key；粘贴即自动生效）...',
+      defaultModel: 'simba-3.5',
+      models: [
+        { id: 'simba-3.5', label: 'Simba 3.5 (多语 48 语含中文 · ~33.3万字/月免费)' },
+        { id: 'simba-3.2', label: 'Simba 3.2 (英语旗舰 · 50万字/月免费)' },
+        { id: 'simba-3.0', label: 'Simba 3.0 (6 语种 · 50万字/月免费)' }
+      ]
+    },
+    inworld: {
+      id: 'inworld',
+      name: 'Inworld TTS-2',
+      shortLabel: 'Inworld',
+      signupUrl: 'https://platform.inworld.ai',
+      signupText: '🔑 免卡领 Inworld Key',
+      hint: '免信用卡 · 每月免费约 70 分钟 · 中英 200+ 语 · 超拟真情感',
+      placeholder: '粘贴 Inworld Base64 API Key（Portal -> Manage -> API Keys，每行一个）...',
+      defaultModel: 'inworld-tts-2',
+      models: [
+        { id: 'inworld-tts-2', label: 'Inworld TTS-2 (旗舰超拟真 · 200+ 语言含中文)' },
+        { id: 'inworld-tts-2-flash', label: 'Inworld TTS-2 Flash (极速低延迟)' }
+      ]
+    },
+    deepgram: {
+      id: 'deepgram',
+      name: 'Deepgram Aura-2',
+      shortLabel: 'Deepgram',
+      signupUrl: 'https://console.deepgram.com',
+      signupText: '🔑 免卡领 Deepgram $200 Key',
+      hint: '免信用卡送 $200（≈666 万字）· 主打英/日/西/法/德/意/荷（暂无中文）',
+      placeholder: '粘贴 Deepgram API Key（Console -> API Keys，每行一个）...',
+      defaultModel: '',
+      models: []
+    }
+  };
+
+  const SPEECHIFY_FALLBACK_VOICES = [
+    { id: 'speechify:geffen_32', shortName: 'geffen_32', name: 'Geffen', displayName: '🔊 Geffen · 自然通用男声 (多语)', locale: 'en-US', gender: 'male' },
+    { id: 'speechify:carly', shortName: 'carly', name: 'Carly', displayName: '🔊 Carly · 亲切自然女声 (多语)', locale: 'en-US', gender: 'female' },
+    { id: 'speechify:george', shortName: 'george', name: 'George', displayName: '🔊 George · 沉稳播音男声 (多语)', locale: 'en-GB', gender: 'male' },
+    { id: 'speechify:emily', shortName: 'emily', name: 'Emily', displayName: '🔊 Emily · 清澈温暖女声 (多语)', locale: 'en-US', gender: 'female' },
+    { id: 'speechify:henry', shortName: 'henry', name: 'Henry', displayName: '🔊 Henry · 成熟旁白男声 (多语)', locale: 'en-US', gender: 'male' },
+    { id: 'speechify:lisa', shortName: 'lisa', name: 'Lisa', displayName: '🔊 Lisa · 知性流畅女声 (多语)', locale: 'en-US', gender: 'female' },
+    { id: 'speechify:oliver', shortName: 'oliver', name: 'Oliver', displayName: '🔊 Oliver · 绅士英式男声 (多语)', locale: 'en-GB', gender: 'male' },
+    { id: 'speechify:nick', shortName: 'nick', name: 'Nick', displayName: '🔊 Nick · 活力解说男声 (多语)', locale: 'en-US', gender: 'male' }
+  ];
+
+  const INWORLD_FALLBACK_VOICES = [
+    { id: 'inworld:Ashley', shortName: 'Ashley', name: 'Ashley', displayName: '🎭 Ashley · 清晰自然对话女声 (多语)', locale: 'multi', gender: 'female' },
+    { id: 'inworld:Sarah', shortName: 'Sarah', name: 'Sarah', displayName: '🎭 Sarah · 温暖知性女声 (多语)', locale: 'multi', gender: 'female' },
+    { id: 'inworld:Olivia', shortName: 'Olivia', name: 'Olivia', displayName: '🎭 Olivia · 优雅叙事女声 (多语)', locale: 'multi', gender: 'female' },
+    { id: 'inworld:Luna', shortName: 'Luna', name: 'Luna', displayName: '🎭 Luna · 柔和治愈女声 (多语)', locale: 'multi', gender: 'female' },
+    { id: 'inworld:Wendy', shortName: 'Wendy', name: 'Wendy', displayName: '🎭 Wendy · 亲切活力女声 (多语)', locale: 'multi', gender: 'female' },
+    { id: 'inworld:Deborah', shortName: 'Deborah', name: 'Deborah', displayName: '🎭 Deborah · 成熟沉稳女声 (多语)', locale: 'multi', gender: 'female' },
+    { id: 'inworld:Alex', shortName: 'Alex', name: 'Alex', displayName: '🎭 Alex · 活力富有表现力男声 (多语)', locale: 'multi', gender: 'male' },
+    { id: 'inworld:Dennis', shortName: 'Dennis', name: 'Dennis', displayName: '🎭 Dennis · 沉稳亲切男声 (多语)', locale: 'multi', gender: 'male' },
+    { id: 'inworld:Mark', shortName: 'Mark', name: 'Mark', displayName: '🎭 Mark · 磁性质感男声 (多语)', locale: 'multi', gender: 'male' },
+    { id: 'inworld:Edward', shortName: 'Edward', name: 'Edward', displayName: '🎭 Edward · 深沉纪录片男声 (多语)', locale: 'multi', gender: 'male' },
+    { id: 'inworld:Theodore', shortName: 'Theodore', name: 'Theodore', displayName: '🎭 Theodore · 浑厚故事男声 (多语)', locale: 'multi', gender: 'male' },
+    { id: 'inworld:Clive', shortName: 'Clive', name: 'Clive', displayName: '🎭 Clive · 绅士播音男声 (多语)', locale: 'multi', gender: 'male' }
+  ];
+
+  const DEEPGRAM_FALLBACK_VOICES = [
+    { id: 'deepgram:aura-2-thalia-en', shortName: 'aura-2-thalia-en', name: 'Thalia', displayName: '⚡ Thalia · 美式清晰女声 (en-US)', locale: 'en-US', gender: 'female' },
+    { id: 'deepgram:aura-2-asteria-en', shortName: 'aura-2-asteria-en', name: 'Asteria', displayName: '⚡ Asteria · 美式温暖女声 (en-US)', locale: 'en-US', gender: 'female' },
+    { id: 'deepgram:aura-2-andromeda-en', shortName: 'aura-2-andromeda-en', name: 'Andromeda', displayName: '⚡ Andromeda · 美式随和女声 (en-US)', locale: 'en-US', gender: 'female' },
+    { id: 'deepgram:aura-2-luna-en', shortName: 'aura-2-luna-en', name: 'Luna', displayName: '⚡ Luna · 美式柔美友善女声 (en-US)', locale: 'en-US', gender: 'female' },
+    { id: 'deepgram:aura-2-apollo-en', shortName: 'aura-2-apollo-en', name: 'Apollo', displayName: '⚡ Apollo · 美式自信男声 (en-US)', locale: 'en-US', gender: 'male' },
+    { id: 'deepgram:aura-2-arcas-en', shortName: 'aura-2-arcas-en', name: 'Arcas', displayName: '⚡ Arcas · 美式自然男声 (en-US)', locale: 'en-US', gender: 'male' },
+    { id: 'deepgram:aura-2-aries-en', shortName: 'aura-2-aries-en', name: 'Aries', displayName: '⚡ Aries · 美式温暖男声 (en-US)', locale: 'en-US', gender: 'male' },
+    { id: 'deepgram:aura-2-orion-en', shortName: 'aura-2-orion-en', name: 'Orion', displayName: '⚡ Orion · 美式沉稳男声 (en-US)', locale: 'en-US', gender: 'male' },
+    { id: 'deepgram:aura-2-zeus-en', shortName: 'aura-2-zeus-en', name: 'Zeus', displayName: '⚡ Zeus · 美式深沉权威男声 (en-US)', locale: 'en-US', gender: 'male' },
+    { id: 'deepgram:aura-2-ama-ja', shortName: 'aura-2-ama-ja', name: 'Ama', displayName: '⚡ Ama · 日语自然女声 (ja-JP)', locale: 'ja-JP', gender: 'female' },
+    { id: 'deepgram:aura-2-agustina-es', shortName: 'aura-2-agustina-es', name: 'Agustina', displayName: '⚡ Agustina · 西语沉稳女声 (es-ES)', locale: 'es-ES', gender: 'female' },
+    { id: 'deepgram:aura-2-alvaro-es', shortName: 'aura-2-alvaro-es', name: 'Alvaro', displayName: '⚡ Alvaro · 西语沉稳男声 (es-ES)', locale: 'es-ES', gender: 'male' },
+    { id: 'deepgram:aura-2-agathe-fr', shortName: 'aura-2-agathe-fr', name: 'Agathe', displayName: '⚡ Agathe · 法语魅力女声 (fr-FR)', locale: 'fr-FR', gender: 'female' }
+  ];
+
+  function cleanGenericProviderKey(raw, provider = '') {
+    let k = String(raw || '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+    k = k.replace(/^(?:Authorization\s*:\s*)?(?:Bearer|Basic|Token)\s+/i, '').trim();
+    k = k.replace(/^["'`(<[{]+|["'`)>\]}.,;:]+$/g, '').trim();
+    if (!k || k.length < 12 || /\s/.test(k) || k.includes('@') || /^https?:\/\//i.test(k)) return '';
+    if (provider === 'inworld') {
+      if (!/^[A-Za-z0-9+/=._-]{16,}$/.test(k)) return '';
+    } else if (!/^[A-Za-z0-9._+/=-]{12,}$/.test(k)) {
+      return '';
+    }
+    return k;
+  }
+
+  function extractProviderKeyFromLine(line, provider = '') {
+    const text = String(line || '').trim();
+    if (!text || text.startsWith('#')) return { key: '', alias: '' };
+
+    const envMatch = text.match(/(?:SPEECHIFY_API_KEY|INWORLD_API_KEY|DEEPGRAM_API_KEY|API_KEY|AUTHORIZATION)\s*[:=]\s*["'`]?(?:(?:Bearer|Basic|Token)\s+)?([A-Za-z0-9._+/=-]{12,})["'`]?/i);
+    if (envMatch) {
+      const k = cleanGenericProviderKey(envMatch[1], provider);
+      if (k) return { key: k, alias: '' };
+    }
+
+    const authSchemeMatch = text.match(/(?:^|[\s,;])(?:Bearer|Basic|Token)\s+([A-Za-z0-9._+/=-]{12,})/i);
+    if (authSchemeMatch) {
+      const k = cleanGenericProviderKey(authSchemeMatch[1], provider);
+      if (k) {
+        const rem = text.replace(authSchemeMatch[0], ' ').replace(/^[\s,"'`\t:;-]+|[\s,"'`\t:;-]+$/g, '');
+        return { key: k, alias: rem.split(/[\t,;]+/)[0]?.trim() || '' };
+      }
+    }
+
+    // Split by comma/tab first (CSV / spreadsheet copy), then spaces
+    const cells = text.split(/[\t,;]+/).map(s => s.trim()).filter(Boolean);
+    const candidates = cells.length >= 2 ? cells : text.split(/\s+/).filter(Boolean);
+    let foundKey = '';
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      const cand = cleanGenericProviderKey(candidates[i], provider);
+      if (!cand) continue;
+      // Avoid mistaking short plain words or pure header labels for keys
+      if (cand.length >= 16 && !/^(key|api[_-]?key|token|secret|speechify|inworld|deepgram)$/i.test(cand)) {
+        foundKey = cand;
+        break;
+      }
+    }
+    if (!foundKey && candidates.length === 1) {
+      const solo = cleanGenericProviderKey(candidates[0], provider);
+      if (solo && solo.length >= 12) foundKey = solo;
+    }
+    if (!foundKey) return { key: '', alias: '' };
+
+    let alias = '';
+    if (cells.length >= 2) {
+      const other = cells.find(c => !c.includes(foundKey));
+      if (other) alias = other.replace(/^["'`\s]+|["'`\s]+$/g, '');
+    } else if (candidates.length >= 2) {
+      const other = candidates.filter(c => !c.includes(foundKey)).join(' ').trim();
+      alias = other.replace(/^["'`\s:=-]+|["'`\s:=-]+$/g, '');
+    }
+    if (/^(alias|name|key|api[_ -]?key|备注|密钥|状态)$/i.test(alias)) alias = '';
+    return { key: foundKey, alias: alias.slice(0, 48) };
+  }
+
+  function parseProviderKeyEntries(raw, provider = '') {
+    const seen = new Set();
+    const out = [];
+    const add = (key, alias = '') => {
+      const clean = cleanGenericProviderKey(key, provider);
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      out.push({ alias: String(alias || '').trim().slice(0, 48), key: clean });
+    };
+
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (typeof item === 'string') {
+          const parsed = extractProviderKeyFromLine(item, provider);
+          if (parsed.key) add(parsed.key, parsed.alias);
+        } else if (item && typeof item === 'object') {
+          const rawKey = item.key || item.apiKey || item.api_key || item.token || item.value || '';
+          const rawAlias = item.alias || item.name || item.label || item.email || '';
+          const parsed = extractProviderKeyFromLine(rawKey, provider);
+          if (parsed.key) add(parsed.key, rawAlias || parsed.alias);
+        }
+      }
+      return out;
+    }
+
+    const str = String(raw || '').trim();
+    if (!str) return out;
+    if ((str.startsWith('[') && str.endsWith(']')) || (str.startsWith('{') && str.endsWith('}'))) {
+      try {
+        const parsed = JSON.parse(str);
+        if (Array.isArray(parsed)) return parseProviderKeyEntries(parsed, provider);
+        if (parsed && typeof parsed === 'object') {
+          const list = (provider && parsed[provider]) || parsed.keys || parsed.items || (parsed.key || parsed.apiKey || parsed.api_key ? [parsed] : null);
+          if (Array.isArray(list)) return parseProviderKeyEntries(list, provider);
+        }
+      } catch (_) {}
+    }
+
+    for (const line of str.split(/\r\n|\n/)) {
+      const parsed = extractProviderKeyFromLine(line, provider);
+      if (parsed.key) add(parsed.key, parsed.alias);
+    }
+    return out;
+  }
+
+  function parseProviderKeys(raw, provider = '') {
+    return parseProviderKeyEntries(raw, provider).map(e => e.key);
+  }
+
+  function buildSrtFromSpeechMarks(speechMarks, fallbackText = '') {
+    const chunks = Array.isArray(speechMarks?.chunks) ? speechMarks.chunks : [];
+    if (!chunks.length) return buildSrtFromText(fallbackText, 0);
+    const sentences = [];
+    let currentWords = [];
+    let segStart = null;
+    let segEnd = 0;
+
+    for (const ch of chunks) {
+      const val = String(ch?.value || '').trim();
+      if (!val) continue;
+      const st = Number(ch.start_time);
+      const en = Number(ch.end_time);
+      if (segStart === null && Number.isFinite(st)) segStart = st;
+      if (Number.isFinite(en)) segEnd = Math.max(segEnd, en);
+      currentWords.push(val);
+      const joinedLen = currentWords.join(' ').length;
+      if (/[.!?。！？；;]$/.test(val) || joinedLen >= 68) {
+        sentences.push({
+          start: segStart || 0,
+          end: Math.max((segStart || 0) + 300, segEnd),
+          text: currentWords.join(' ')
+        });
+        currentWords = [];
+        segStart = null;
+      }
+    }
+    if (currentWords.length) {
+      sentences.push({
+        start: segStart || 0,
+        end: Math.max((segStart || 0) + 300, segEnd),
+        text: currentWords.join(' ')
+      });
+    }
+    if (!sentences.length) return buildSrtFromText(fallbackText, 0);
+    return sentences.map((s, idx) =>
+      `${idx + 1}\n${formatSrtTimestampMs(s.start)} --> ${formatSrtTimestampMs(s.end)}\n${s.text}\n`
+    ).join('\n');
+  }
+
+  async function readHttpErrorMessage(resp) {
+    let msg = `HTTP ${resp.status}`;
+    try {
+      const j = await resp.json();
+      msg = j?.error?.message || j?.err_msg || j?.message || j?.detail || (typeof j?.error === 'string' ? j.error : msg);
+    } catch (_) {
+      try {
+        const txt = await resp.text();
+        if (txt) msg = txt.slice(0, 180);
+      } catch (__) {}
+    }
+    return redactSecrets(String(msg || `HTTP ${resp.status}`));
+  }
+
+  async function fetchSpeechifyVoices({ keys = [], fetchImpl } = {}) {
+    const usable = parseProviderKeys(keys, 'speechify');
+    if (!usable.length) return { voices: SPEECHIFY_FALLBACK_VOICES.slice(), source: 'fallback' };
+    const doFetch = fetchImpl || fetch;
+    for (const apiKey of usable) {
+      try {
+        const all = [];
+        let cursor = '';
+        for (let page = 0; page < 3; page++) {
+          const url = `https://api.speechify.ai/v1/voices?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+          const resp = await doFetch(url, {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${apiKey}` }
+          });
+          if (!resp.ok) break;
+          const data = await resp.json();
+          const list = Array.isArray(data) ? data : (Array.isArray(data?.voices) ? data.voices : []);
+          for (const v of list) {
+            const vid = String(v?.id || v?.voice_id || '').trim();
+            if (!vid) continue;
+            const name = String(v?.display_name || v?.name || vid).trim();
+            const locale = String(v?.locale || (Array.isArray(v?.models) && v.models[0]?.languages?.[0]?.locale) || 'multi').trim();
+            const gender = String(v?.gender || '').trim();
+            const tag = [locale, gender].filter(Boolean).join(' · ');
+            all.push({
+              id: `speechify:${vid}`,
+              shortName: vid,
+              name,
+              displayName: `🔊 ${name}${tag ? ` (${tag})` : ''}`,
+              locale,
+              gender
+            });
+          }
+          if (!Array.isArray(data) && data?.has_more && data?.next_cursor) {
+            cursor = String(data.next_cursor);
+          } else {
+            break;
+          }
+        }
+        if (all.length) return { voices: all, source: 'online' };
+      } catch (_) {}
+    }
+    return { voices: SPEECHIFY_FALLBACK_VOICES.slice(), source: 'fallback' };
+  }
+
+  let speechifyKeyCursor = 0;
+  async function synthesizeSpeechify({
+    text,
+    voiceId = 'speechify:geffen_32',
+    keys = [],
+    model = 'simba-3.5',
+    signal,
+    fetchImpl
+  }) {
+    const cleanText = String(text || '').trim();
+    if (!cleanText) throw new Error('配音文案不能为空');
+    const usableKeys = parseProviderKeys(keys, 'speechify');
+    if (!usableKeys.length) {
+      throw new Error('请先在左侧「🆓 免费 Key -> Speechify」中填入免费的 Speechify API Key（免信用卡，每月 33–50 万字免费）。');
+    }
+    const doFetch = fetchImpl || fetch;
+    const rawVoice = String(voiceId || 'speechify:geffen_32').replace(/^speechify:/, '').trim() || 'geffen_32';
+    const targetModel = ['simba-3.5', 'simba-3.2', 'simba-3.0'].includes(model) ? model : 'simba-3.5';
+    const startIdx = (speechifyKeyCursor++) % usableKeys.length;
+    const orderedKeys = usableKeys.map((_, i) => usableKeys[(startIdx + i) % usableKeys.length]);
+
+    let lastErr = null;
+    for (const apiKey of orderedKeys) {
+      // Respect Speechify's 1 RPS free-tier burst limit with a short backoff when single key hits 429
+      const maxAttempts = orderedKeys.length === 1 ? 3 : 1;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+        try {
+          const resp = await doFetch('https://api.speechify.ai/v1/audio/speech', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              input: cleanText,
+              model: targetModel,
+              voice_id: rawVoice,
+              audio_format: 'mp3'
+            }),
+            signal
+          });
+          if (!resp.ok) {
+            const errMsg = await readHttpErrorMessage(resp);
+            const err = new Error(errMsg);
+            err.status = resp.status;
+            if (resp.status === 429 && attempt + 1 < maxAttempts) {
+              await new Promise(r => setTimeout(r, 1100 * (attempt + 1)));
+              continue;
+            }
+            throw err;
+          }
+          const ct = String(resp.headers && typeof resp.headers.get === 'function' ? resp.headers.get('content-type') || '' : '').toLowerCase();
+          let mp3Bytes;
+          let srt = buildSrtFromText(cleanText, 0);
+          if (ct.includes('audio/') || ct.includes('octet-stream')) {
+            mp3Bytes = new Uint8Array(await resp.arrayBuffer());
+          } else {
+            const data = await resp.json();
+            if (!data || !data.audio_data) throw new Error('Speechify 未返回音频数据');
+            mp3Bytes = base64ToUint8Array(data.audio_data);
+            if (data.speech_marks) srt = buildSrtFromSpeechMarks(data.speech_marks, cleanText);
+          }
+          const blob = typeof Blob === 'function' ? new Blob([mp3Bytes], { type: 'audio/mpeg' }) : null;
+          return {
+            blob,
+            bytes: mp3Bytes,
+            mimeType: 'audio/mpeg',
+            ext: 'mp3',
+            srt,
+            voiceName: rawVoice,
+            usedKeyMasked: maskSecretKey(apiKey),
+            modelUsed: targetModel
+          };
+        } catch (err) {
+          if (err && err.name === 'AbortError') throw err;
+          lastErr = err;
+          break;
+        }
+      }
+    }
+
+    const st = Number(lastErr?.status || 0);
+    const raw = redactSecrets(lastErr?.message || '请检查网络或 Speechify API Key');
+    if (st === 401 || st === 403) throw new Error(`Speechify API Key 无效或无权限，请检查 Key 是否复制完整。(${raw})`);
+    if (st === 402 || st === 429) throw new Error(`Speechify 免费额度已用完或触发 1次/秒 限速，建议降低同时生成段数或添加更多免费 Key。(${raw})`);
+    throw new Error(`Speechify 语音合成失败：${raw}`);
+  }
+
+  async function testSpeechifyKeys({ keys = [], fetchImpl } = {}) {
+    const usable = parseProviderKeys(keys, 'speechify');
+    if (!usable.length) throw new Error('请先输入至少一个 Speechify API Key');
+    const doFetch = fetchImpl || fetch;
+    const results = [];
+    for (const key of usable) {
+      const masked = maskSecretKey(key);
+      try {
+        const resp = await doFetch('https://api.speechify.ai/v1/voices?limit=5', {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${key}` }
+        });
+        if (!resp.ok) throw new Error(await readHttpErrorMessage(resp));
+        results.push({ key, masked, valid: true, message: '✅ 可用 (Speechify API)' });
+      } catch (err) {
+        results.push({ key, masked, valid: false, message: `❌ 失败：${redactSecrets(err?.message || String(err)).slice(0, 120)}` });
+      }
+    }
+    return results;
+  }
+
+  async function fetchInworldVoices({ keys = [], fetchImpl } = {}) {
+    const usable = parseProviderKeys(keys, 'inworld');
+    if (!usable.length) return { voices: INWORLD_FALLBACK_VOICES.slice(), source: 'fallback' };
+    const doFetch = fetchImpl || fetch;
+    for (const apiKey of usable) {
+      try {
+        const resp = await doFetch('https://api.inworld.ai/tts/v1/voices', {
+          method: 'GET',
+          headers: { Authorization: `Basic ${apiKey}` }
+        });
+        if (!resp.ok) continue;
+        const data = await resp.json();
+        const list = Array.isArray(data) ? data : (Array.isArray(data?.voices) ? data.voices : []);
+        const mapped = [];
+        for (const v of list) {
+          const vid = String(v?.voiceId || v?.id || '').trim();
+          if (!vid) continue;
+          const name = String(v?.displayName || v?.name || vid).trim();
+          const langs = Array.isArray(v?.languages) ? v.languages : [];
+          const locale = langs[0] || 'multi';
+          const desc = Array.isArray(v?.tags) && v.tags.length ? v.tags.slice(0, 3).join('/') : (v?.description || '').slice(0, 26);
+          mapped.push({
+            id: `inworld:${vid}`,
+            shortName: vid,
+            name,
+            displayName: `${v?.isCustom ? '★ ' : '🎭 '}${name}${desc ? ` · ${desc}` : ''}`,
+            locale,
+            languages: langs,
+            gender: (Array.isArray(v?.tags) && v.tags.find(t => /^(male|female)$/i.test(t))) || ''
+          });
+        }
+        if (mapped.length) return { voices: mapped, source: 'online' };
+      } catch (_) {}
+    }
+    return { voices: INWORLD_FALLBACK_VOICES.slice(), source: 'fallback' };
+  }
+
+  let inworldKeyCursor = 0;
+  async function synthesizeInworld({
+    text,
+    voiceId = 'inworld:Ashley',
+    keys = [],
+    model = 'inworld-tts-2',
+    signal,
+    fetchImpl
+  }) {
+    const cleanText = String(text || '').trim();
+    if (!cleanText) throw new Error('配音文案不能为空');
+    const usableKeys = parseProviderKeys(keys, 'inworld');
+    if (!usableKeys.length) {
+      throw new Error('请先在左侧「🆓 免费 Key -> Inworld TTS-2」中填入免费的 Inworld Base64 API Key（免信用卡，每月约 70 分钟免费）。');
+    }
+    const doFetch = fetchImpl || fetch;
+    const rawVoice = String(voiceId || 'inworld:Ashley').replace(/^inworld:/, '').trim() || 'Ashley';
+    const targetModel = ['inworld-tts-2', 'inworld-tts-2-flash'].includes(model) ? model : 'inworld-tts-2';
+    const chunks = splitTextForGoogleTranslate(cleanText, 1800);
+    const startIdx = (inworldKeyCursor++) % usableKeys.length;
+    const orderedKeys = usableKeys.map((_, i) => usableKeys[(startIdx + i) % usableKeys.length]);
+
+    let lastErr = null;
+    for (const apiKey of orderedKeys) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      try {
+        const audioParts = [];
+        for (let i = 0; i < chunks.length; i++) {
+          if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+          const callOnce = async (withAudioConfig) => {
+            const payload = {
+              text: chunks[i],
+              voiceId: rawVoice,
+              modelId: targetModel
+            };
+            if (withAudioConfig) {
+              payload.audioConfig = { audioEncoding: 'MP3', sampleRateHertz: 48000 };
+            }
+            return await doFetch('https://api.inworld.ai/tts/v1/voice', {
+              method: 'POST',
+              headers: {
+                Authorization: `Basic ${apiKey}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify(payload),
+              signal
+            });
+          };
+          let resp = await callOnce(true);
+          if (!resp.ok && resp.status === 400) {
+            resp = await callOnce(false);
+          }
+          if (!resp.ok) {
+            const err = new Error(await readHttpErrorMessage(resp));
+            err.status = resp.status;
+            throw err;
+          }
+          const data = await resp.json();
+          const b64 = data?.audioContent || data?.audio_content || data?.audio;
+          if (!b64) throw new Error('Inworld TTS 未返回音频内容');
+          const u8 = base64ToUint8Array(b64);
+          audioParts.push(i > 0 ? stripLeadingId3v2(u8) : u8);
+        }
+        const mp3Bytes = concatUint8Arrays(audioParts);
+        const blob = typeof Blob === 'function' ? new Blob([mp3Bytes], { type: 'audio/mpeg' }) : null;
+        return {
+          blob,
+          bytes: mp3Bytes,
+          mimeType: 'audio/mpeg',
+          ext: 'mp3',
+          srt: buildSrtFromText(cleanText, 0),
+          voiceName: rawVoice,
+          usedKeyMasked: maskSecretKey(apiKey),
+          modelUsed: targetModel
+        };
+      } catch (err) {
+        if (err && err.name === 'AbortError') throw err;
+        lastErr = err;
+      }
+    }
+
+    const st = Number(lastErr?.status || 0);
+    const raw = redactSecrets(lastErr?.message || '请检查网络或 Inworld API Key');
+    if (st === 401 || st === 403) throw new Error(`Inworld API Key 无效，请确认复制的是 Portal 中的完整 Base64 密钥。(${raw})`);
+    if (st === 402 || st === 429) throw new Error(`Inworld 免费月额度已用完或限流，可切换其他免费 Key 或平台。(${raw})`);
+    throw new Error(`Inworld 语音合成失败：${raw}`);
+  }
+
+  async function testInworldKeys({ keys = [], fetchImpl } = {}) {
+    const usable = parseProviderKeys(keys, 'inworld');
+    if (!usable.length) throw new Error('请先输入至少一个 Inworld API Key');
+    const doFetch = fetchImpl || fetch;
+    const results = [];
+    for (const key of usable) {
+      const masked = maskSecretKey(key);
+      try {
+        const resp = await doFetch('https://api.inworld.ai/tts/v1/voices', {
+          method: 'GET',
+          headers: { Authorization: `Basic ${key}` }
+        });
+        if (!resp.ok) throw new Error(await readHttpErrorMessage(resp));
+        results.push({ key, masked, valid: true, message: '✅ 可用 (Inworld TTS-2)' });
+      } catch (err) {
+        results.push({ key, masked, valid: false, message: `❌ 失败：${redactSecrets(err?.message || String(err)).slice(0, 120)}` });
+      }
+    }
+    return results;
+  }
+
+  async function fetchDeepgramVoices({ fetchImpl } = {}) {
+    const doFetch = fetchImpl || fetch;
+    try {
+      const resp = await doFetch('https://api.deepgram.com/v1/models', { method: 'GET' });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      const ttsList = Array.isArray(data?.tts) ? data.tts : [];
+      const aura2 = ttsList.filter(item => String(item?.canonical_name || '').startsWith('aura-2-'));
+      if (aura2.length) {
+        const mapped = aura2.map(item => {
+          const cid = String(item.canonical_name);
+          const rawName = String(item.name || cid.replace(/^aura-2-/, '').replace(/-[a-z]{2}$/, ''));
+          const capName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+          const langs = Array.isArray(item.languages) ? item.languages : [];
+          const locale = langs.find(l => l.includes('-')) || langs[0] || 'en-US';
+          const accent = item?.metadata?.accent || '';
+          const tags = Array.isArray(item?.metadata?.tags) ? item.metadata.tags.slice(0, 2).join('/') : '';
+          const metaStr = [accent, tags].filter(Boolean).join(' · ');
+          return {
+            id: `deepgram:${cid}`,
+            shortName: cid,
+            name: capName,
+            displayName: `⚡ ${capName} (${locale})${metaStr ? ` · ${metaStr}` : ''}`,
+            locale,
+            languages: langs,
+            gender: (Array.isArray(item?.metadata?.tags) && item.metadata.tags.includes('masculine')) ? 'male' : 'female'
+          };
+        });
+        const langOrder = loc => loc.startsWith('en-US') ? 0 : loc.startsWith('en-') ? 1 : loc.startsWith('ja') ? 2 : 3;
+        mapped.sort((a, b) => langOrder(a.locale) - langOrder(b.locale) || a.locale.localeCompare(b.locale) || a.name.localeCompare(b.name));
+        return { voices: mapped, source: 'online' };
+      }
+    } catch (_) {}
+    return { voices: DEEPGRAM_FALLBACK_VOICES.slice(), source: 'fallback' };
+  }
+
+  let deepgramKeyCursor = 0;
+  async function synthesizeDeepgram({
+    text,
+    voiceId = 'deepgram:aura-2-thalia-en',
+    keys = [],
+    speed = 1.0,
+    signal,
+    fetchImpl
+  }) {
+    const cleanText = String(text || '').trim();
+    if (!cleanText) throw new Error('配音文案不能为空');
+    const usableKeys = parseProviderKeys(keys, 'deepgram');
+    if (!usableKeys.length) {
+      throw new Error('请先在左侧「🆓 免费 Key -> Deepgram Aura-2」中填入免费的 Deepgram API Key（免信用卡注册即送 $200）。');
+    }
+    const doFetch = fetchImpl || fetch;
+    const modelId = String(voiceId || 'deepgram:aura-2-thalia-en').replace(/^deepgram:/, '').trim() || 'aura-2-thalia-en';
+    const clampedSpeed = Number.isFinite(Number(speed)) ? Math.max(0.7, Math.min(1.5, Number(speed))) : 1.0;
+    const chunks = splitTextForGoogleTranslate(cleanText, 1800);
+    const startIdx = (deepgramKeyCursor++) % usableKeys.length;
+    const orderedKeys = usableKeys.map((_, i) => usableKeys[(startIdx + i) % usableKeys.length]);
+
+    let lastErr = null;
+    for (const apiKey of orderedKeys) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      try {
+        const audioParts = [];
+        for (let i = 0; i < chunks.length; i++) {
+          if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+          const qs = new URLSearchParams({ model: modelId, encoding: 'mp3' });
+          if (Math.abs(clampedSpeed - 1.0) >= 0.01) qs.set('speed', clampedSpeed.toFixed(2));
+          const resp = await doFetch(`https://api.deepgram.com/v1/speak?${qs.toString()}`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Token ${apiKey}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ text: chunks[i] }),
+            signal
+          });
+          if (!resp.ok) {
+            const err = new Error(await readHttpErrorMessage(resp));
+            err.status = resp.status;
+            throw err;
+          }
+          const ab = await resp.arrayBuffer();
+          if (!ab || !ab.byteLength) throw new Error('Deepgram 未返回音频数据');
+          const u8 = new Uint8Array(ab);
+          audioParts.push(i > 0 ? stripLeadingId3v2(u8) : u8);
+        }
+        const mp3Bytes = concatUint8Arrays(audioParts);
+        const blob = typeof Blob === 'function' ? new Blob([mp3Bytes], { type: 'audio/mpeg' }) : null;
+        const shortLabel = modelId.replace(/^aura-2-/, '').replace(/-[a-z]{2}$/, '');
+        const niceName = shortLabel ? shortLabel.charAt(0).toUpperCase() + shortLabel.slice(1) : modelId;
+        return {
+          blob,
+          bytes: mp3Bytes,
+          mimeType: 'audio/mpeg',
+          ext: 'mp3',
+          srt: buildSrtFromText(cleanText, 0),
+          voiceName: niceName,
+          usedKeyMasked: maskSecretKey(apiKey),
+          modelUsed: modelId
+        };
+      } catch (err) {
+        if (err && err.name === 'AbortError') throw err;
+        lastErr = err;
+      }
+    }
+
+    const st = Number(lastErr?.status || 0);
+    const raw = redactSecrets(lastErr?.message || '请检查网络或 Deepgram API Key');
+    if (st === 401 || st === 403) throw new Error(`Deepgram API Key 无效或权限不足，请检查 Console 中的 Key。(${raw})`);
+    if (st === 402 || st === 429) throw new Error(`Deepgram 额度不足或触发限流，请检查 $200 余额或换下一个 Key。(${raw})`);
+    throw new Error(`Deepgram 语音合成失败：${raw}`);
+  }
+
+  async function testDeepgramKeys({ keys = [], fetchImpl } = {}) {
+    const usable = parseProviderKeys(keys, 'deepgram');
+    if (!usable.length) throw new Error('请先输入至少一个 Deepgram API Key');
+    const doFetch = fetchImpl || fetch;
+    const results = [];
+    for (const key of usable) {
+      const masked = maskSecretKey(key);
+      try {
+        const resp = await doFetch('https://api.deepgram.com/v1/projects', {
+          method: 'GET',
+          headers: { Authorization: `Token ${key}` }
+        });
+        if (!resp.ok) throw new Error(await readHttpErrorMessage(resp));
+        results.push({ key, masked, valid: true, message: '✅ 可用 (Deepgram Aura-2)' });
+      } catch (err) {
+        results.push({ key, masked, valid: false, message: `❌ 失败：${redactSecrets(err?.message || String(err)).slice(0, 120)}` });
+      }
+    }
+    return results;
+  }
+
   return {
     GEMINI_VOICES,
     GEMINI_PERSONA_VOICES,
@@ -1626,6 +2316,10 @@
     DEFAULT_GEMINI_TTS_MODEL,
     GEMINI_STYLE_PROMPTS,
     EDGE_FALLBACK_VOICES,
+    FREEKEY_PROVIDERS,
+    SPEECHIFY_FALLBACK_VOICES,
+    INWORLD_FALLBACK_VOICES,
+    DEEPGRAM_FALLBACK_VOICES,
     isKeylessGoogleVoice,
     resolveGeminiModelChain,
     splitTextForGoogleTranslate,
@@ -1634,6 +2328,8 @@
     buildGeminiEndpoints,
     parseGeminiKeys,
     parseGeminiKeyEntries,
+    parseProviderKeys,
+    parseProviderKeyEntries,
     maskSecretKey,
     redactSecrets,
     base64ToUint8Array,
@@ -1641,6 +2337,7 @@
     formatSrtTimestampMs,
     buildSrtFromText,
     buildSrtFromMetadata,
+    buildSrtFromSpeechMarks,
     synthesizeGoogleTranslate,
     synthesizeGemini,
     testGeminiKeys,
@@ -1652,6 +2349,15 @@
     formatSignedHz,
     buildEdgeSsml,
     fetchEdgeVoices,
-    synthesizeEdge
+    synthesizeEdge,
+    fetchSpeechifyVoices,
+    synthesizeSpeechify,
+    testSpeechifyKeys,
+    fetchInworldVoices,
+    synthesizeInworld,
+    testInworldKeys,
+    fetchDeepgramVoices,
+    synthesizeDeepgram,
+    testDeepgramKeys
   };
 }));

@@ -40,6 +40,25 @@ document.addEventListener('DOMContentLoaded', () => {
     edgePitch: getEl('edgePitch'),
     valEdgeRate: getEl('valEdgeRate'),
     valEdgePitch: getEl('valEdgePitch'),
+    freeKeyEnginePanel: getEl('freeKeyEnginePanel'),
+    freeKeyProviderBadge: getEl('freeKeyProviderBadge'),
+    freeKeyCountBadge: getEl('freeKeyCountBadge'),
+    toggleFreeKeysBtn: getEl('toggleFreeKeysBtn'),
+    freeKeyProviderSelect: getEl('freeKeyProviderSelect'),
+    freeKeyDrawer: getEl('freeKeyDrawer'),
+    freeKeySignupLink: getEl('freeKeySignupLink'),
+    freeKeyHint: getEl('freeKeyHint'),
+    freeKeysInput: getEl('freeKeysInput'),
+    saveFreeKeysBtn: getEl('saveFreeKeysBtn'),
+    testFreeKeysBtn: getEl('testFreeKeysBtn'),
+    freeKeyTestStatus: getEl('freeKeyTestStatus'),
+    freeKeyModelField: getEl('freeKeyModelField'),
+    freeKeyModelSelect: getEl('freeKeyModelSelect'),
+    freeKeyLocaleField: getEl('freeKeyLocaleField'),
+    freeKeyLocaleSelect: getEl('freeKeyLocaleSelect'),
+    freeKeySpeedField: getEl('freeKeySpeedField'),
+    deepgramSpeed: getEl('deepgramSpeed'),
+    valDeepgramSpeed: getEl('valDeepgramSpeed'),
     exportSrtToggle: getEl('exportSrtToggle'),
 
     // 侧边栏 - 账号
@@ -115,8 +134,26 @@ document.addEventListener('DOMContentLoaded', () => {
     apiKeyCategoryTabs: getEl('apiKeyCategoryTabs'),
     elKeyTabCount: getEl('elKeyTabCount'),
     geminiKeyTabCount: getEl('geminiKeyTabCount'),
+    freeKeyTabCount: getEl('freeKeyTabCount'),
     elevenlabsKeyManagerPane: getEl('elevenlabsKeyManagerPane'),
     geminiKeyManagerPane: getEl('geminiKeyManagerPane'),
+    freeKeyManagerPane: getEl('freeKeyManagerPane'),
+    freeKeySubTabs: getEl('freeKeySubTabs'),
+    speechifyKeySubCount: getEl('speechifyKeySubCount'),
+    inworldKeySubCount: getEl('inworldKeySubCount'),
+    deepgramKeySubCount: getEl('deepgramKeySubCount'),
+    freeKeySearch: getEl('freeKeySearch'),
+    modalTestFreeKeysBtn: getEl('modalTestFreeKeysBtn'),
+    renameFreeKeysBtn: getEl('renameFreeKeysBtn'),
+    clearFreeKeysBtn: getEl('clearFreeKeysBtn'),
+    freeKeyModalStatus: getEl('freeKeyModalStatus'),
+    freeKeyList: getEl('freeKeyListContainer'),
+    freeKeyListCount: getEl('freeKeyListCount'),
+    freeKeyModalSignupLink: getEl('freeKeyModalSignupLink'),
+    newFreeKeyAlias: getEl('newFreeKeyAlias'),
+    newFreeKeyVal: getEl('newFreeKeyVal'),
+    saveNewFreeKeyBtn: getEl('saveNewFreeKeyBtn'),
+    freeKeyFileInput: getEl('freeKeyFileInput'),
     geminiKeySearch: getEl('geminiKeySearch'),
     modalTestGeminiKeysBtn: getEl('modalTestGeminiKeysBtn'),
     renameGeminiKeysBtn: getEl('renameGeminiKeysBtn'),
@@ -295,7 +332,7 @@ document.addEventListener('DOMContentLoaded', () => {
     folderScanCache: null,
     multiVoiceEnabled: false,
     multiVoiceIds: [],
-    multiVoiceIdsByEngine: { elevenlabs: [], gemini: [], edge: [] },
+    multiVoiceIdsByEngine: { elevenlabs: [], gemini: [], edge: [], freekey: [] },
     autoVoiceSubfolder: true,
     includeVoiceInName: false,
     hideSingleApiVoices: true,
@@ -316,6 +353,16 @@ document.addEventListener('DOMContentLoaded', () => {
     edgeRate: 0,
     edgePitch: 0,
     edgeVoice: 'edge:zh-CN-XiaoxiaoNeural',
+    freeKeyProvider: 'speechify',
+    activeFreeKeySubTab: 'speechify',
+    freeKeyItemsByProvider: { speechify: [], inworld: [], deepgram: [] },
+    freeKeyStatusMap: {},
+    freeKeyModels: { speechify: 'simba-3.5', inworld: 'inworld-tts-2', deepgram: '' },
+    freeKeyVoicesByProvider: { speechify: [], inworld: [], deepgram: [] },
+    freeKeyVoicesLoaded: { speechify: false, inworld: false, deepgram: false },
+    freeKeySelectedVoice: { speechify: 'speechify:geffen_32', inworld: 'inworld:Ashley', deepgram: 'deepgram:aura-2-thalia-en' },
+    freeKeyLocale: 'all',
+    deepgramSpeed: 1,
     voiceList: [],
     quotaListCache: {},
     voiceAccessCache: new Map(),
@@ -592,7 +639,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // 打开/关闭设置
   if (ui.settingsBtn) {
     ui.settingsBtn.addEventListener('click', () => {
-      switchApiKeyTab(state.ttsEngine === 'gemini' ? 'gemini' : 'elevenlabs');
+      const targetTab = state.ttsEngine === 'gemini' ? 'gemini' : state.ttsEngine === 'freekey' ? 'freekey' : 'elevenlabs';
+      if (targetTab === 'freekey') state.activeFreeKeySubTab = state.freeKeyProvider || 'speechify';
+      switchApiKeyTab(targetTab);
       if (ui.settingsModal) ui.settingsModal.classList.remove('hidden');
     });
   }
@@ -627,9 +676,10 @@ document.addEventListener('DOMContentLoaded', () => {
       state.multiVoiceIdsByEngine = {
         elevenlabs: cleanIds(savedByEngine.elevenlabs !== undefined ? savedByEngine.elevenlabs : res.multi_voice_ids),
         gemini: cleanIds(savedByEngine.gemini),
-        edge: cleanIds(savedByEngine.edge)
+        edge: cleanIds(savedByEngine.edge),
+        freekey: cleanIds(savedByEngine.freekey)
       };
-      state.ttsEngine = ['elevenlabs', 'gemini', 'edge'].includes(res.tts_engine) ? res.tts_engine : 'elevenlabs';
+      state.ttsEngine = ['elevenlabs', 'gemini', 'edge', 'freekey'].includes(res.tts_engine) ? res.tts_engine : 'elevenlabs';
       state.multiVoiceIds = state.multiVoiceIdsByEngine[state.ttsEngine] || [];
       state.autoVoiceSubfolder = res.auto_voice_subfolder !== false;
       state.includeVoiceInName = Boolean(res.include_voice_in_name);
@@ -656,6 +706,33 @@ document.addEventListener('DOMContentLoaded', () => {
       state.edgeRate = Number.isFinite(Number(res.edge_tts_rate)) ? Math.max(-50, Math.min(100, Number(res.edge_tts_rate))) : 0;
       state.edgePitch = Number.isFinite(Number(res.edge_tts_pitch)) ? Math.max(-50, Math.min(50, Number(res.edge_tts_pitch))) : 0;
       state.edgeVoice = typeof res.edge_voice === 'string' && res.edge_voice.trim() ? res.edge_voice.trim() : 'edge:zh-CN-XiaoxiaoNeural';
+      state.freeKeyProvider = ['speechify', 'inworld', 'deepgram'].includes(res.freekey_provider) ? res.freekey_provider : 'speechify';
+      state.activeFreeKeySubTab = state.freeKeyProvider;
+      const savedFreeKeys = res.freekey_keys_by_provider && typeof res.freekey_keys_by_provider === 'object' ? res.freekey_keys_by_provider : {};
+      state.freeKeyItemsByProvider = {
+        speechify: normalizeFreeKeyItems(savedFreeKeys.speechify, 'speechify'),
+        inworld: normalizeFreeKeyItems(savedFreeKeys.inworld, 'inworld'),
+        deepgram: normalizeFreeKeyItems(savedFreeKeys.deepgram, 'deepgram')
+      };
+      const savedFreeModels = res.freekey_model_by_provider && typeof res.freekey_model_by_provider === 'object' ? res.freekey_model_by_provider : {};
+      state.freeKeyModels = {
+        speechify: ['simba-3.5', 'simba-3.2', 'simba-3.0'].includes(savedFreeModels.speechify) ? savedFreeModels.speechify : 'simba-3.5',
+        inworld: ['inworld-tts-2', 'inworld-tts-2-flash'].includes(savedFreeModels.inworld) ? savedFreeModels.inworld : 'inworld-tts-2',
+        deepgram: ''
+      };
+      const savedFreeVoices = res.freekey_voice_by_provider && typeof res.freekey_voice_by_provider === 'object' ? res.freekey_voice_by_provider : {};
+      state.freeKeySelectedVoice = {
+        speechify: typeof savedFreeVoices.speechify === 'string' && savedFreeVoices.speechify.trim() ? savedFreeVoices.speechify.trim() : 'speechify:geffen_32',
+        inworld: typeof savedFreeVoices.inworld === 'string' && savedFreeVoices.inworld.trim() ? savedFreeVoices.inworld.trim() : 'inworld:Ashley',
+        deepgram: typeof savedFreeVoices.deepgram === 'string' && savedFreeVoices.deepgram.trim() ? savedFreeVoices.deepgram.trim() : 'deepgram:aura-2-thalia-en'
+      };
+      state.freeKeyLocale = typeof res.freekey_locale === 'string' && res.freekey_locale.trim() ? res.freekey_locale.trim() : 'all';
+      state.deepgramSpeed = Number.isFinite(Number(res.deepgram_speed)) ? Math.max(0.7, Math.min(1.5, Number(res.deepgram_speed))) : 1;
+      if (ui.freeKeyProviderSelect) ui.freeKeyProviderSelect.value = state.freeKeyProvider;
+      if (ui.freeKeyLocaleSelect) ui.freeKeyLocaleSelect.value = state.freeKeyLocale;
+      if (ui.deepgramSpeed) ui.deepgramSpeed.value = String(state.deepgramSpeed);
+      if (ui.valDeepgramSpeed) ui.valDeepgramSpeed.textContent = `${state.deepgramSpeed.toFixed(2)}x`;
+      syncFreeKeySidebarProviderUI();
 
       if (ui.multiVoiceToggle) ui.multiVoiceToggle.checked = state.multiVoiceEnabled;
       if (ui.autoVoiceSubfolder) ui.autoVoiceSubfolder.checked = state.autoVoiceSubfolder;
@@ -1618,6 +1695,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!TtsProviders) return showError('扩展音频引擎模块未加载，请刷新插件重试。');
     const engine = state.ttsEngine;
     if (engine === 'gemini') syncUnsavedGeminiKeysFromSidebar();
+    if (engine === 'freekey') syncUnsavedFreeKeysFromSidebar();
     const voiceTargets = resolveBatchVoiceTargets();
     if (!voiceTargets.length) {
       return showError(state.multiVoiceEnabled ? '请先在左侧「多选声音批量生成」中勾选至少 1 个声音。' : '请先选择一个可用声音。');
@@ -1626,6 +1704,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (needsGeminiKey && !state.geminiKeys.length) {
       if (ui.geminiKeyDrawer) ui.geminiKeyDrawer.classList.remove('hidden');
       return showError('当前选中的 Gemini 拟真音色需要免费 Gemini API Key（用免费 Gmail 在 Google AI Studio 领取）；若不想填 Key，可直接选择「🌐 免Key直连」音色立即生成！');
+    }
+    const activeFreeProvider = engine === 'freekey' ? (state.freeKeyProvider || 'speechify') : '';
+    if (engine === 'freekey') {
+      const neededProviders = new Set(voiceTargets.map(t => detectFreeProviderFromVoiceId(t.id)));
+      for (const prov of neededProviders) {
+        if (!getFreeKeys(prov).length) {
+          if (ui.freeKeyDrawer) ui.freeKeyDrawer.classList.remove('hidden');
+          const meta = getFreeProviderMeta(prov);
+          return showError(`请先在左侧「🆓 免费 Key -> ${meta.name}」中填入至少 1 个免费的 ${meta.name} API Key（免信用卡领取）。`);
+        }
+      }
     }
     let activeDirHandle = state.linkedDirHandle || null;
     if (activeDirHandle) {
@@ -1643,7 +1732,11 @@ document.addEventListener('DOMContentLoaded', () => {
     let multiProblemCount = 0;
     const uniqueSheetByCardId = new Map();
     const useVoiceSubfolder = Boolean(state.multiVoiceEnabled && state.autoVoiceSubfolder);
-    const engineLabel = engine === 'gemini' ? (needsGeminiKey ? 'Gemini TTS' : 'Google 免费语音') : '微软 Edge';
+    const engineLabel = engine === 'gemini'
+      ? (needsGeminiKey ? 'Gemini TTS' : 'Google 免费语音')
+      : engine === 'freekey'
+        ? getFreeProviderMeta(activeFreeProvider).name
+        : '微软 Edge';
     const defaultExt = engine === 'gemini' ? (needsGeminiKey ? 'wav' : 'mp3') : 'mp3';
 
     state.pauseRequested = false;
@@ -1705,7 +1798,11 @@ document.addEventListener('DOMContentLoaded', () => {
           padWidth,
           dirHandle: targetDirHandle
         };
-        const batchSpeed = engine === 'edge' ? Math.max(0.5, Math.min(2, 1 + state.edgeRate / 100)) : 1;
+        const batchSpeed = engine === 'edge'
+          ? Math.max(0.5, Math.min(2, 1 + state.edgeRate / 100))
+          : (engine === 'freekey' && detectFreeProviderFromVoiceId(target.id) === 'deepgram')
+            ? state.deepgramSpeed
+            : 1;
         const batchSheetRecords = batchJobs.map(job => {
           const est = ElevenApiPool.estimateDuration(job.text, { speed: batchSpeed });
           const fullPath = buildDownloadPath(job.text, cfg, job.index);
@@ -1730,12 +1827,17 @@ document.addEventListener('DOMContentLoaded', () => {
         try { if (typeof localStorage !== 'undefined') localStorage.setItem('elevenlabs_last_batch_rows', JSON.stringify(state.lastBatchSheetRows)); } catch (_) {}
         saveCards(); updateBatchProgress();
 
+        const engineIcon = engine === 'gemini' ? '✨' : engine === 'freekey' ? '🆓' : '🌐';
         setStatus(voiceTargets.length > 1
-          ? `${engine === 'gemini' ? '✨' : '🌐'} [${engineLabel}] 正在生成声音 ${vIdx + 1}/${voiceTargets.length}：「${target.name}」`
-          : `${engine === 'gemini' ? '✨' : '🌐'} [${engineLabel}] 开始批量生成...`);
+          ? `${engineIcon} [${engineLabel}] 正在生成声音 ${vIdx + 1}/${voiceTargets.length}：「${target.name}」`
+          : `${engineIcon} [${engineLabel}] 开始批量生成...`);
 
         let cursor = 0;
-        const workerCount = Math.max(1, Math.min(state.concurrency || 2, batchJobs.length));
+        const targetFreeProvider = engine === 'freekey' ? detectFreeProviderFromVoiceId(target.id) : '';
+        const concurrencyCap = (engine === 'freekey' && targetFreeProvider === 'speechify')
+          ? Math.max(1, Math.min(state.concurrency || 2, getFreeKeys('speechify').length || 1))
+          : (state.concurrency || 2);
+        const workerCount = Math.max(1, Math.min(concurrencyCap, batchJobs.length));
         const runWorker = async () => {
           while (!state.pauseRequested) {
             const idx = cursor++;
@@ -1755,13 +1857,20 @@ document.addEventListener('DOMContentLoaded', () => {
                   customPrompt: state.geminiCustomPrompt,
                   signal: activeExternalAbortController.signal
                 })
-                : await TtsProviders.synthesizeEdge({
-                  text: job.text,
-                  voiceId: target.id,
-                  rate: state.edgeRate,
-                  pitch: state.edgePitch,
-                  signal: activeExternalAbortController.signal
-                });
+                : engine === 'freekey'
+                  ? await synthesizeWithFreeKeyProvider({
+                    text: job.text,
+                    voiceId: target.id,
+                    provider: targetFreeProvider,
+                    signal: activeExternalAbortController.signal
+                  })
+                  : await TtsProviders.synthesizeEdge({
+                    text: job.text,
+                    voiceId: target.id,
+                    rate: state.edgeRate,
+                    pitch: state.edgePitch,
+                    signal: activeExternalAbortController.signal
+                  });
 
               const finalCfg = { ...cfg, fileExt: synthRes.ext || defaultExt };
               const filename = buildDownloadPath(job.text, finalCfg, job.index);
@@ -1820,7 +1929,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cards = Array.from(ui.container.querySelectorAll('.card'));
     const allJobCards = cards.map((card, index) => ({ card, index: card.taskData.index || index + 1, text: card.querySelector('textarea').value.trim() }));
     const readyJobs = allJobCards.filter(job => job.text && ['pending', 'failed'].includes(job.card.dataset.status));
-    if (state.ttsEngine === 'gemini' || state.ttsEngine === 'edge') {
+    if (state.ttsEngine === 'gemini' || state.ttsEngine === 'edge' || state.ttsEngine === 'freekey') {
       if (!readyJobs.length) return showError('没有待生成文案。');
       return await runExternalEngineBatch(readyJobs, allJobCards);
     }
@@ -2280,6 +2389,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (found) return found.name;
       return rawId.replace(/^(gtrans|gemini|cloud):/, '');
     }
+    if (rawId.startsWith('speechify:') || rawId.startsWith('inworld:') || rawId.startsWith('deepgram:')) {
+      const prov = detectFreeProviderFromVoiceId(rawId);
+      const list = getFreeProviderVoicesList(prov);
+      const found = list.find(item => item.id === rawId);
+      if (found) return found.name;
+      return rawId.replace(/^(speechify|inworld|deepgram):/, '').replace(/^aura-2-/, '').replace(/-[a-z]{2}$/, '');
+    }
     if (rawId.startsWith('edge:')) {
       const edgeList = state.edgeVoices.length
         ? state.edgeVoices
@@ -2355,9 +2471,339 @@ document.addEventListener('DOMContentLoaded', () => {
     return out;
   }
 
+  function getFreeProviderMeta(provider = state.freeKeyProvider) {
+    const p = ['speechify', 'inworld', 'deepgram'].includes(provider) ? provider : 'speechify';
+    const map = window.ElevenTtsProviders?.FREEKEY_PROVIDERS;
+    return (map && map[p]) || {
+      id: p,
+      name: p === 'inworld' ? 'Inworld TTS-2' : p === 'deepgram' ? 'Deepgram Aura-2' : 'Speechify',
+      shortLabel: p,
+      signupUrl: p === 'inworld' ? 'https://platform.inworld.ai' : p === 'deepgram' ? 'https://console.deepgram.com' : 'https://platform.speechify.ai/api-keys',
+      signupText: `🔑 免卡领 ${p} Key`,
+      hint: '',
+      placeholder: '粘贴 API Key（每行一个）...',
+      defaultModel: p === 'inworld' ? 'inworld-tts-2' : p === 'speechify' ? 'simba-3.5' : '',
+      models: []
+    };
+  }
+
+  function detectFreeProviderFromVoiceId(voiceId = '') {
+    const raw = String(voiceId || '');
+    if (raw.startsWith('speechify:')) return 'speechify';
+    if (raw.startsWith('inworld:')) return 'inworld';
+    if (raw.startsWith('deepgram:')) return 'deepgram';
+    return state.freeKeyProvider || 'speechify';
+  }
+
+  function normalizeFreeKeyItems(rawItems, provider = 'speechify') {
+    const seen = new Set();
+    const out = [];
+    const meta = getFreeProviderMeta(provider);
+    const parsedEntries = window.ElevenTtsProviders && typeof window.ElevenTtsProviders.parseProviderKeyEntries === 'function'
+      ? window.ElevenTtsProviders.parseProviderKeyEntries(rawItems, provider)
+      : [];
+    for (const entry of parsedEntries) {
+      if (!entry || !entry.key || seen.has(entry.key)) continue;
+      seen.add(entry.key);
+      out.push({ alias: entry.alias || `${meta.shortLabel} ${out.length + 1}`, key: entry.key });
+    }
+    return out;
+  }
+
+  function getFreeKeyItems(provider = state.freeKeyProvider) {
+    const p = ['speechify', 'inworld', 'deepgram'].includes(provider) ? provider : 'speechify';
+    return Array.isArray(state.freeKeyItemsByProvider[p]) ? state.freeKeyItemsByProvider[p] : [];
+  }
+
+  function getFreeKeys(provider = state.freeKeyProvider) {
+    return getFreeKeyItems(provider).map(item => item.key);
+  }
+
+  function getTotalFreeKeyCount() {
+    return getFreeKeyItems('speechify').length + getFreeKeyItems('inworld').length + getFreeKeyItems('deepgram').length;
+  }
+
+  function getFreeProviderVoicesList(provider = state.freeKeyProvider) {
+    const p = ['speechify', 'inworld', 'deepgram'].includes(provider) ? provider : 'speechify';
+    const loaded = state.freeKeyVoicesByProvider[p];
+    if (Array.isArray(loaded) && loaded.length) return loaded;
+    const Tts = window.ElevenTtsProviders;
+    if (!Tts) return [];
+    if (p === 'inworld') return Tts.INWORLD_FALLBACK_VOICES || [];
+    if (p === 'deepgram') return Tts.DEEPGRAM_FALLBACK_VOICES || [];
+    return Tts.SPEECHIFY_FALLBACK_VOICES || [];
+  }
+
+  async function synthesizeWithFreeKeyProvider({ text, voiceId, provider = state.freeKeyProvider, signal }) {
+    const Tts = window.ElevenTtsProviders;
+    const p = detectFreeProviderFromVoiceId(voiceId || `${provider}:`);
+    const keys = getFreeKeys(p);
+    if (p === 'inworld') {
+      return await Tts.synthesizeInworld({ text, voiceId, keys, model: state.freeKeyModels.inworld || 'inworld-tts-2', signal });
+    }
+    if (p === 'deepgram') {
+      return await Tts.synthesizeDeepgram({ text, voiceId, keys, speed: state.deepgramSpeed || 1.0, signal });
+    }
+    return await Tts.synthesizeSpeechify({ text, voiceId, keys, model: state.freeKeyModels.speechify || 'simba-3.5', signal });
+  }
+
+  async function testFreeKeysForProvider(provider, keys) {
+    const Tts = window.ElevenTtsProviders;
+    if (provider === 'inworld') return await Tts.testInworldKeys({ keys });
+    if (provider === 'deepgram') return await Tts.testDeepgramKeys({ keys });
+    return await Tts.testSpeechifyKeys({ keys });
+  }
+
   function updateApiKeyTabCounts() {
     if (ui.elKeyTabCount) ui.elKeyTabCount.textContent = String(state.keys.length);
     if (ui.geminiKeyTabCount) ui.geminiKeyTabCount.textContent = String(state.geminiKeyItems.length);
+    if (ui.freeKeyTabCount) ui.freeKeyTabCount.textContent = String(getTotalFreeKeyCount());
+    if (ui.speechifyKeySubCount) ui.speechifyKeySubCount.textContent = String(getFreeKeyItems('speechify').length);
+    if (ui.inworldKeySubCount) ui.inworldKeySubCount.textContent = String(getFreeKeyItems('inworld').length);
+    if (ui.deepgramKeySubCount) ui.deepgramKeySubCount.textContent = String(getFreeKeyItems('deepgram').length);
+  }
+
+  function updateFreeKeyBadge() {
+    const p = state.freeKeyProvider || 'speechify';
+    const meta = getFreeProviderMeta(p);
+    const count = getFreeKeys(p).length;
+    if (ui.freeKeyProviderBadge) ui.freeKeyProviderBadge.textContent = `🆓 ${meta.name}`;
+    if (ui.freeKeyCountBadge) ui.freeKeyCountBadge.textContent = `${count} 个 Key`;
+    updateApiKeyTabCounts();
+    if (ui.freeKeyDrawer && count > 0 && !ui.freeKeyDrawer.dataset.userOpened) {
+      ui.freeKeyDrawer.classList.add('hidden');
+    } else if (ui.freeKeyDrawer && count === 0) {
+      ui.freeKeyDrawer.classList.remove('hidden');
+    }
+  }
+
+  function syncFreeKeySidebarProviderUI() {
+    const p = state.freeKeyProvider || 'speechify';
+    const meta = getFreeProviderMeta(p);
+    if (ui.freeKeyProviderSelect) ui.freeKeyProviderSelect.value = p;
+    if (ui.freeKeySignupLink) {
+      ui.freeKeySignupLink.href = meta.signupUrl;
+      ui.freeKeySignupLink.textContent = meta.signupText;
+    }
+    if (ui.freeKeyHint) ui.freeKeyHint.textContent = meta.hint;
+    if (ui.freeKeysInput) {
+      ui.freeKeysInput.placeholder = meta.placeholder;
+      ui.freeKeysInput.value = getFreeKeys(p).join('\n');
+    }
+    if (ui.freeKeyModelField && ui.freeKeyModelSelect) {
+      const models = Array.isArray(meta.models) ? meta.models : [];
+      ui.freeKeyModelField.classList.toggle('hidden', models.length === 0);
+      ui.freeKeyModelSelect.replaceChildren();
+      for (const m of models) {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.label;
+        ui.freeKeyModelSelect.appendChild(opt);
+      }
+      if (models.length) {
+        const cur = state.freeKeyModels[p];
+        ui.freeKeyModelSelect.value = models.some(m => m.id === cur) ? cur : meta.defaultModel;
+      }
+    }
+    if (ui.freeKeySpeedField) ui.freeKeySpeedField.classList.toggle('hidden', p !== 'deepgram');
+    if (ui.freeKeyTestStatus) ui.freeKeyTestStatus.textContent = '';
+    updateFreeKeyBadge();
+  }
+
+  function persistFreeKeyItems(provider = state.freeKeyProvider, syncSidebarInput = true) {
+    const p = ['speechify', 'inworld', 'deepgram'].includes(provider) ? provider : 'speechify';
+    chrome.storage.local.set({ freekey_keys_by_provider: state.freeKeyItemsByProvider });
+    if (syncSidebarInput && p === state.freeKeyProvider && ui.freeKeysInput) {
+      ui.freeKeysInput.value = getFreeKeys(p).join('\n');
+    }
+    updateFreeKeyBadge();
+    renderFreeKeyList();
+    updateStats();
+  }
+
+  function syncUnsavedFreeKeysFromSidebar(silent = true) {
+    if (!ui.freeKeysInput || !window.ElevenTtsProviders) return false;
+    const p = state.freeKeyProvider || 'speechify';
+    const meta = getFreeProviderMeta(p);
+    const entries = window.ElevenTtsProviders.parseProviderKeyEntries(ui.freeKeysInput.value, p);
+    const prev = getFreeKeys(p);
+    const next = entries.map(e => e.key);
+    const same = next.length === prev.length && next.every((k, i) => k === prev[i]);
+    if (same) return false;
+    const aliasMap = new Map(getFreeKeyItems(p).map(item => [item.key, item.alias]));
+    state.freeKeyItemsByProvider[p] = entries.map((e, idx) => ({
+      alias: aliasMap.get(e.key) || e.alias || `${meta.shortLabel} ${idx + 1}`,
+      key: e.key
+    }));
+    if (ui.freeKeyDrawer) ui.freeKeyDrawer.dataset.userOpened = '1';
+    persistFreeKeyItems(p, false);
+    if (!silent && ui.freeKeyTestStatus) {
+      ui.freeKeyTestStatus.textContent = next.length ? `✅ 已自动识别 ${next.length} 个 ${meta.shortLabel} Key` : '';
+    }
+    if (next.length && !state.freeKeyVoicesLoaded[p]) {
+      loadFreeProviderVoices(p, false);
+    }
+    return true;
+  }
+
+  const freeVoicesLoadingPromises = {};
+  async function loadFreeProviderVoices(provider = state.freeKeyProvider, force = false) {
+    const p = ['speechify', 'inworld', 'deepgram'].includes(provider) ? provider : 'speechify';
+    const Tts = window.ElevenTtsProviders;
+    if (!Tts) return;
+    if (state.freeKeyVoicesLoaded[p] && !force && state.freeKeyVoicesByProvider[p]?.length > 0) return;
+    if (freeVoicesLoadingPromises[p] && !force) return freeVoicesLoadingPromises[p];
+    const keys = getFreeKeys(p);
+    if (p !== 'deepgram' && !keys.length) {
+      if (state.ttsEngine === 'freekey' && state.freeKeyProvider === p) renderExternalEngineVoices();
+      return;
+    }
+    const loader = p === 'deepgram'
+      ? Tts.fetchDeepgramVoices()
+      : p === 'inworld'
+        ? Tts.fetchInworldVoices({ keys })
+        : Tts.fetchSpeechifyVoices({ keys });
+    freeVoicesLoadingPromises[p] = loader
+      .then(res => {
+        if (res && Array.isArray(res.voices) && res.voices.length) {
+          state.freeKeyVoicesByProvider[p] = res.voices;
+          if (res.source === 'online') state.freeKeyVoicesLoaded[p] = true;
+        }
+        if (state.ttsEngine === 'freekey' && state.freeKeyProvider === p) {
+          renderExternalEngineVoices();
+          if (force && res?.source === 'online') setStatus(`✅ 已从 ${getFreeProviderMeta(p).name} 拉取 ${res.voices.length} 个在线音色`);
+        }
+      })
+      .catch(() => {
+        if (state.ttsEngine === 'freekey' && state.freeKeyProvider === p) renderExternalEngineVoices();
+      })
+      .finally(() => { freeVoicesLoadingPromises[p] = null; });
+    return freeVoicesLoadingPromises[p];
+  }
+
+  function switchFreeKeySubTab(provider = 'speechify') {
+    const p = ['speechify', 'inworld', 'deepgram'].includes(provider) ? provider : 'speechify';
+    state.activeFreeKeySubTab = p;
+    if (ui.freeKeySubTabs) {
+      for (const btn of ui.freeKeySubTabs.querySelectorAll('.freekey-sub-tab')) {
+        const active = btn.dataset.freeProvider === p;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', String(active));
+      }
+    }
+    const meta = getFreeProviderMeta(p);
+    if (ui.freeKeyModalSignupLink) {
+      ui.freeKeyModalSignupLink.href = meta.signupUrl;
+      ui.freeKeyModalSignupLink.textContent = meta.signupText;
+    }
+    if (ui.newFreeKeyVal) ui.newFreeKeyVal.placeholder = `粘贴单个或多个 ${meta.shortLabel} API Key`;
+    if (ui.freeKeyModalStatus) ui.freeKeyModalStatus.textContent = '';
+    renderFreeKeyList();
+  }
+
+  function renderFreeKeyList() {
+    if (!ui.freeKeyList) return;
+    updateApiKeyTabCounts();
+    const p = state.activeFreeKeySubTab || 'speechify';
+    const meta = getFreeProviderMeta(p);
+    const source = getFreeKeyItems(p);
+    ui.freeKeyList.replaceChildren();
+    const rawQuery = ui.freeKeySearch ? ui.freeKeySearch.value.trim().toLowerCase() : '';
+    const compactQuery = rawQuery.replace(/\s+/g, '');
+    const items = source.map((item, idx) => ({ item, idx })).filter(({ item }) => {
+      if (!rawQuery) return true;
+      const st = state.freeKeyStatusMap[`${p}:${item.key}`];
+      const hay = `${item.alias} ${item.key.slice(-6)} ${st ? st.message : '未测试'}`.toLowerCase();
+      return hay.includes(rawQuery) || (compactQuery && hay.replace(/\s+/g, '').includes(compactQuery));
+    });
+    if (ui.freeKeyListCount) {
+      ui.freeKeyListCount.textContent = rawQuery
+        ? `匹配 ${items.length} / ${source.length} 个 ${meta.shortLabel} Key`
+        : `${source.length} 个 ${meta.shortLabel} Key`;
+    }
+    if (ui.modalTestFreeKeysBtn) ui.modalTestFreeKeysBtn.disabled = state.batchRunning || !source.length;
+    if (ui.renameFreeKeysBtn) ui.renameFreeKeysBtn.disabled = state.batchRunning || !source.length;
+    if (ui.clearFreeKeysBtn) ui.clearFreeKeysBtn.disabled = state.batchRunning || !source.length;
+    if (!items.length) {
+      const tip = document.createElement('div');
+      tip.className = 'empty-tip';
+      tip.style.padding = '16px';
+      tip.textContent = source.length ? `未找到匹配的 ${meta.shortLabel} Key` : `暂无 ${meta.name} API Key，可在下方添加或点右上角「📥 导入」`;
+      ui.freeKeyList.appendChild(tip);
+      return;
+    }
+    for (const { item, idx } of items) {
+      const row = document.createElement('div');
+      row.className = 'key-item';
+      const info = document.createElement('div');
+      info.className = 'key-info';
+      const head = document.createElement('div');
+      head.className = 'key-head';
+      const aliasEl = document.createElement('span');
+      aliasEl.className = 'key-alias';
+      aliasEl.title = '点击修改备注';
+      aliasEl.textContent = item.alias || `${meta.shortLabel} ${idx + 1}`;
+      aliasEl.addEventListener('click', () => {
+        if (state.batchRunning) return;
+        const nextAlias = prompt(`修改 ${meta.shortLabel} Key 备注：`, item.alias);
+        if (nextAlias !== null && nextAlias.trim()) {
+          state.freeKeyItemsByProvider[p][idx].alias = nextAlias.trim();
+          persistFreeKeyItems(p, false);
+        }
+      });
+      const tailEl = document.createElement('span');
+      tailEl.className = 'key-val-mask';
+      tailEl.textContent = window.ElevenTtsProviders ? window.ElevenTtsProviders.maskSecretKey(item.key) : `...${item.key.slice(-4)}`;
+      head.appendChild(aliasEl);
+      head.appendChild(tailEl);
+      info.appendChild(head);
+
+      const st = state.freeKeyStatusMap[`${p}:${item.key}`];
+      const statusEl = document.createElement('div');
+      statusEl.className = 'quota-diagnostic';
+      statusEl.textContent = st ? st.message : `${meta.name} · 尚未测试`;
+      if (st) statusEl.style.color = st.valid ? 'var(--success)' : 'var(--danger)';
+      info.appendChild(statusEl);
+
+      const actions = document.createElement('div');
+      actions.className = 'key-actions';
+      const testOneBtn = document.createElement('button');
+      testOneBtn.type = 'button';
+      testOneBtn.className = 'gemini-key-test-btn';
+      testOneBtn.textContent = '🧪';
+      testOneBtn.title = `免扣费检测此 ${meta.shortLabel} Key`;
+      testOneBtn.disabled = state.batchRunning;
+      testOneBtn.addEventListener('click', async () => {
+        if (!window.ElevenTtsProviders || state.batchRunning) return;
+        testOneBtn.disabled = true;
+        statusEl.textContent = '⏳ 检测中...';
+        try {
+          const [res] = await testFreeKeysForProvider(p, [item.key]);
+          if (res) state.freeKeyStatusMap[`${p}:${item.key}`] = { valid: res.valid, message: res.message };
+          if (ui.freeKeyModalStatus && res) ui.freeKeyModalStatus.textContent = `${item.alias} (${res.masked}): ${res.message}`;
+        } catch (err) {
+          state.freeKeyStatusMap[`${p}:${item.key}`] = { valid: false, message: `❌ ${err.message}` };
+        } finally {
+          renderFreeKeyList();
+        }
+      });
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'key-del';
+      delBtn.textContent = '删除';
+      delBtn.disabled = state.batchRunning;
+      delBtn.addEventListener('click', () => {
+        if (state.batchRunning) return;
+        state.freeKeyItemsByProvider[p].splice(idx, 1);
+        delete state.freeKeyStatusMap[`${p}:${item.key}`];
+        persistFreeKeyItems(p, true);
+      });
+      actions.appendChild(testOneBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(info);
+      row.appendChild(actions);
+      ui.freeKeyList.appendChild(row);
+    }
   }
 
   function persistGeminiKeyItems(syncSidebarInput = true) {
@@ -2376,7 +2822,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function switchApiKeyTab(tab = 'elevenlabs') {
-    const next = tab === 'gemini' ? 'gemini' : 'elevenlabs';
+    const next = tab === 'gemini' ? 'gemini' : tab === 'freekey' ? 'freekey' : 'elevenlabs';
     state.activeKeyTab = next;
     if (ui.apiKeyCategoryTabs) {
       for (const btn of ui.apiKeyCategoryTabs.querySelectorAll('.key-cat-tab')) {
@@ -2387,8 +2833,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (ui.elevenlabsKeyManagerPane) ui.elevenlabsKeyManagerPane.classList.toggle('hidden', next !== 'elevenlabs');
     if (ui.geminiKeyManagerPane) ui.geminiKeyManagerPane.classList.toggle('hidden', next !== 'gemini');
+    if (ui.freeKeyManagerPane) ui.freeKeyManagerPane.classList.toggle('hidden', next !== 'freekey');
     updateApiKeyTabCounts();
     if (next === 'gemini') renderGeminiKeyList();
+    else if (next === 'freekey') switchFreeKeySubTab(state.activeFreeKeySubTab || state.freeKeyProvider || 'speechify');
     else renderKeyList();
   }
 
@@ -2675,6 +3123,137 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  if (ui.freeKeySubTabs) {
+    ui.freeKeySubTabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('.freekey-sub-tab');
+      if (!btn) return;
+      switchFreeKeySubTab(btn.dataset.freeProvider);
+    });
+  }
+  if (ui.freeKeySearch) {
+    ui.freeKeySearch.addEventListener('input', renderFreeKeyList);
+  }
+  if (ui.saveNewFreeKeyBtn) {
+    const addFreeKeyFromModal = () => {
+      if (state.batchRunning) return;
+      const p = state.activeFreeKeySubTab || 'speechify';
+      const meta = getFreeProviderMeta(p);
+      const raw = ui.newFreeKeyVal ? ui.newFreeKeyVal.value.trim() : '';
+      const entries = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseProviderKeyEntries(raw, p) : [];
+      if (!entries.length) return showError(`未识别到有效的 ${meta.name} API Key。`);
+      const baseAlias = ui.newFreeKeyAlias ? ui.newFreeKeyAlias.value.trim() : '';
+      const targetList = getFreeKeyItems(p);
+      let added = 0;
+      let skipped = 0;
+      entries.forEach((entry, i) => {
+        if (targetList.some(x => x.key === entry.key)) { skipped++; return; }
+        const alias = baseAlias
+          ? (entries.length > 1 ? `${baseAlias} ${i + 1}` : baseAlias)
+          : (entry.alias || `${meta.shortLabel} ${targetList.length + 1}`);
+        targetList.push({ alias, key: entry.key });
+        added++;
+      });
+      state.freeKeyItemsByProvider[p] = targetList;
+      if (ui.newFreeKeyAlias) ui.newFreeKeyAlias.value = '';
+      if (ui.newFreeKeyVal) ui.newFreeKeyVal.value = '';
+      persistFreeKeyItems(p, true);
+      if (added && !state.freeKeyVoicesLoaded[p]) loadFreeProviderVoices(p, false);
+      const msg = added
+        ? `✅ 已添加 ${added} 个 ${meta.shortLabel} Key${skipped ? `（跳过重复 ${skipped} 个）` : ''}`
+        : `该 ${meta.shortLabel} Key 已存在，无需重复添加`;
+      if (ui.freeKeyModalStatus) ui.freeKeyModalStatus.textContent = msg;
+      setStatus(msg);
+    };
+    ui.saveNewFreeKeyBtn.addEventListener('click', addFreeKeyFromModal);
+    if (ui.newFreeKeyVal) {
+      ui.newFreeKeyVal.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); addFreeKeyFromModal(); }
+      });
+    }
+  }
+  if (ui.renameFreeKeysBtn) {
+    ui.renameFreeKeysBtn.addEventListener('click', () => {
+      const p = state.activeFreeKeySubTab || 'speechify';
+      const meta = getFreeProviderMeta(p);
+      const list = getFreeKeyItems(p);
+      if (state.batchRunning || !list.length) return;
+      list.forEach((item, idx) => { item.alias = `${meta.shortLabel} ${idx + 1}`; });
+      persistFreeKeyItems(p, false);
+      if (ui.freeKeyModalStatus) ui.freeKeyModalStatus.textContent = `✅ 已按顺序重命名 ${list.length} 个 ${meta.shortLabel} Key`;
+    });
+  }
+  if (ui.clearFreeKeysBtn) {
+    ui.clearFreeKeysBtn.addEventListener('click', () => {
+      const p = state.activeFreeKeySubTab || 'speechify';
+      const meta = getFreeProviderMeta(p);
+      const list = getFreeKeyItems(p);
+      if (state.batchRunning || !list.length) return;
+      if (!confirm(`确认清空全部 ${list.length} 个 ${meta.name} API Key？`)) return;
+      for (const item of list) delete state.freeKeyStatusMap[`${p}:${item.key}`];
+      state.freeKeyItemsByProvider[p] = [];
+      persistFreeKeyItems(p, true);
+      if (ui.freeKeyModalStatus) ui.freeKeyModalStatus.textContent = `已清空全部 ${meta.shortLabel} Key`;
+    });
+  }
+  if (ui.modalTestFreeKeysBtn) {
+    ui.modalTestFreeKeysBtn.addEventListener('click', async () => {
+      const p = state.activeFreeKeySubTab || 'speechify';
+      const meta = getFreeProviderMeta(p);
+      const keys = getFreeKeys(p);
+      if (!window.ElevenTtsProviders || state.batchRunning || !keys.length) return;
+      ui.modalTestFreeKeysBtn.disabled = true;
+      if (ui.freeKeyModalStatus) ui.freeKeyModalStatus.textContent = `⏳ 正在免扣费检测 ${keys.length} 个 ${meta.shortLabel} Key...`;
+      try {
+        const results = await testFreeKeysForProvider(p, keys);
+        for (const r of results) state.freeKeyStatusMap[`${p}:${r.key}`] = { valid: r.valid, message: r.message };
+        const okCount = results.filter(r => r.valid).length;
+        if (ui.freeKeyModalStatus) ui.freeKeyModalStatus.textContent = `🧪 检测完成：${okCount}/${results.length} 个可用`;
+        setStatus(`${meta.name} Key 检测完成：${okCount}/${results.length} 可用`, okCount ? undefined : 'error');
+      } catch (err) {
+        if (ui.freeKeyModalStatus) ui.freeKeyModalStatus.textContent = `❌ ${err.message}`;
+      } finally {
+        ui.modalTestFreeKeysBtn.disabled = false;
+        renderFreeKeyList();
+      }
+    });
+  }
+  if (ui.freeKeyFileInput) {
+    ui.freeKeyFileInput.addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const p = state.activeFreeKeySubTab || 'speechify';
+      const meta = getFreeProviderMeta(p);
+      try {
+        const text = await f.text();
+        let imported = [];
+        if (f.name.toLowerCase().endsWith('.json')) {
+          const data = JSON.parse(text.replace(/^\uFEFF/, ''));
+          const arr = Array.isArray(data) ? data : (data.freekey_keys_by_provider?.[p] || data[p] || data.keys || [data]);
+          imported = normalizeFreeKeyItems(arr, p);
+        } else {
+          imported = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseProviderKeyEntries(text, p) : [];
+        }
+        const targetList = getFreeKeyItems(p);
+        let added = 0;
+        let skipped = 0;
+        for (const entry of imported) {
+          if (targetList.some(x => x.key === entry.key)) { skipped++; continue; }
+          targetList.push({ alias: entry.alias || `${meta.shortLabel} ${targetList.length + 1}`, key: entry.key });
+          added++;
+        }
+        state.freeKeyItemsByProvider[p] = targetList;
+        persistFreeKeyItems(p, true);
+        if (added && !state.freeKeyVoicesLoaded[p]) loadFreeProviderVoices(p, false);
+        const msg = `✅ ${meta.shortLabel} Key 导入完成：新增 ${added} 个${skipped ? `，跳过重复 ${skipped} 个` : ''}`;
+        if (ui.freeKeyModalStatus) ui.freeKeyModalStatus.textContent = msg;
+        setStatus(msg);
+      } catch (err) {
+        showError(`导入 ${meta.shortLabel} Key 文件失败：` + (err.message || '格式错误'));
+      }
+      e.target.value = '';
+    });
+  }
+
   function getActiveExternalVoiceItems() {
     if (state.ttsEngine === 'gemini') {
       const cat = state.geminiCategory || 'all';
@@ -2687,6 +3266,17 @@ document.addEventListener('DOMContentLoaded', () => {
       const loc = (state.edgeLocale || 'all').toLowerCase();
       if (loc === 'all') return list;
       return list.filter(v => String(v.locale || '').toLowerCase().startsWith(loc + '-') || String(v.locale || '').toLowerCase() === loc);
+    }
+    if (state.ttsEngine === 'freekey') {
+      const list = getFreeProviderVoicesList(state.freeKeyProvider);
+      const loc = (state.freeKeyLocale || 'all').toLowerCase();
+      if (loc === 'all') return list;
+      return list.filter(v => {
+        const vLoc = String(v.locale || '').toLowerCase();
+        const langs = Array.isArray(v.languages) ? v.languages.map(l => String(l).toLowerCase()) : [];
+        if (vLoc === 'multi') return true;
+        return vLoc === loc || vLoc.startsWith(loc + '-') || langs.some(l => l === loc || l.startsWith(loc + '-'));
+      });
     }
     return [];
   }
@@ -2720,7 +3310,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!ui.voice) return;
     const query = ui.voiceSearch ? ui.voiceSearch.value.trim().toLowerCase() : '';
     const allItems = getActiveExternalVoiceItems();
-    const desired = state.ttsEngine === 'gemini' ? state.geminiVoice : state.edgeVoice;
+    const desired = state.ttsEngine === 'gemini'
+      ? state.geminiVoice
+      : state.ttsEngine === 'freekey'
+        ? state.freeKeySelectedVoice[state.freeKeyProvider]
+        : state.edgeVoice;
     const visible = allItems.filter(v => !query || v.id === desired ||
       String(v.name || '').toLowerCase().includes(query) ||
       String(v.displayName || '').toLowerCase().includes(query) ||
@@ -2789,6 +3383,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ui.voice.value = visible[0].id;
       if (state.ttsEngine === 'gemini') state.geminiVoice = visible[0].id;
       else if (state.ttsEngine === 'edge') state.edgeVoice = visible[0].id;
+      else if (state.ttsEngine === 'freekey') state.freeKeySelectedVoice[state.freeKeyProvider] = visible[0].id;
     }
     renderMultiVoiceControls();
   }
@@ -2805,6 +3400,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (ui.geminiEnginePanel) ui.geminiEnginePanel.classList.toggle('hidden', engine !== 'gemini');
     if (ui.edgeEnginePanel) ui.edgeEnginePanel.classList.toggle('hidden', engine !== 'edge');
+    if (ui.freeKeyEnginePanel) ui.freeKeyEnginePanel.classList.toggle('hidden', engine !== 'freekey');
     state.multiVoiceIds = state.multiVoiceIdsByEngine[engine] || [];
     voiceOptionsSignature = '';
     if (persist) chrome.storage.local.set({ tts_engine: engine });
@@ -2814,6 +3410,10 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (engine === 'edge') {
       renderExternalEngineVoices();
       if (!state.edgeVoicesLoaded) loadEdgeVoices(false);
+    } else if (engine === 'freekey') {
+      syncFreeKeySidebarProviderUI();
+      renderExternalEngineVoices();
+      if (!state.freeKeyVoicesLoaded[state.freeKeyProvider]) loadFreeProviderVoices(state.freeKeyProvider, false);
     } else {
       renderVoiceLibraries();
     }
@@ -2825,12 +3425,123 @@ document.addEventListener('DOMContentLoaded', () => {
       const btn = e.target.closest('.engine-tab');
       if (!btn || state.batchRunning || state.keyMaintenance) return;
       const next = btn.dataset.engine;
-      if (!['elevenlabs', 'gemini', 'edge'].includes(next) || next === state.ttsEngine) return;
+      if (!['elevenlabs', 'gemini', 'edge', 'freekey'].includes(next) || next === state.ttsEngine) return;
       stopActivePreview();
       state.ttsEngine = next;
       applyEngineUI(true);
-      const label = next === 'gemini' ? 'Google 免费免 Key / Gemini' : next === 'edge' ? '微软 Edge 免费神经语音' : 'ElevenLabs 负载均衡池';
+      const label = next === 'gemini'
+        ? 'Google 免费免 Key / Gemini'
+        : next === 'edge'
+          ? '微软 Edge 免费神经语音'
+          : next === 'freekey'
+            ? `免费 Key (${getFreeProviderMeta(state.freeKeyProvider).name})`
+            : 'ElevenLabs 负载均衡池';
       setStatus(`✅ 已切换配音引擎：${label}`);
+    });
+  }
+  if (ui.freeKeyProviderSelect) {
+    ui.freeKeyProviderSelect.addEventListener('change', () => {
+      const next = ['speechify', 'inworld', 'deepgram'].includes(ui.freeKeyProviderSelect.value) ? ui.freeKeyProviderSelect.value : 'speechify';
+      if (next === state.freeKeyProvider) return;
+      stopActivePreview();
+      state.freeKeyProvider = next;
+      state.activeFreeKeySubTab = next;
+      if (ui.freeKeyDrawer) delete ui.freeKeyDrawer.dataset.userOpened;
+      chrome.storage.local.set({ freekey_provider: next });
+      syncFreeKeySidebarProviderUI();
+      if (state.ttsEngine === 'freekey') {
+        renderExternalEngineVoices();
+        if (!state.freeKeyVoicesLoaded[next]) loadFreeProviderVoices(next, false);
+      }
+      updateStats();
+      setStatus(`✅ 已切换免费 Key 平台：${getFreeProviderMeta(next).name}`);
+    });
+  }
+  if (ui.toggleFreeKeysBtn && ui.freeKeyDrawer) {
+    ui.toggleFreeKeysBtn.addEventListener('click', () => {
+      const opening = ui.freeKeyDrawer.classList.contains('hidden');
+      ui.freeKeyDrawer.classList.toggle('hidden', !opening);
+      ui.freeKeyDrawer.dataset.userOpened = opening ? '1' : '';
+    });
+  }
+  if (ui.freeKeysInput) {
+    let freeKeyInputTimer = null;
+    ui.freeKeysInput.addEventListener('input', () => {
+      clearTimeout(freeKeyInputTimer);
+      freeKeyInputTimer = setTimeout(() => {
+        syncUnsavedFreeKeysFromSidebar(false);
+      }, 220);
+    });
+  }
+  if (ui.saveFreeKeysBtn && ui.freeKeysInput) {
+    ui.saveFreeKeysBtn.addEventListener('click', () => {
+      const p = state.freeKeyProvider || 'speechify';
+      const meta = getFreeProviderMeta(p);
+      const entries = window.ElevenTtsProviders ? window.ElevenTtsProviders.parseProviderKeyEntries(ui.freeKeysInput.value, p) : [];
+      const aliasMap = new Map(getFreeKeyItems(p).map(item => [item.key, item.alias]));
+      state.freeKeyItemsByProvider[p] = entries.map((e, idx) => ({
+        alias: aliasMap.get(e.key) || e.alias || `${meta.shortLabel} ${idx + 1}`,
+        key: e.key
+      }));
+      if (ui.freeKeyDrawer) delete ui.freeKeyDrawer.dataset.userOpened;
+      persistFreeKeyItems(p, true);
+      if (entries.length) loadFreeProviderVoices(p, false);
+      if (ui.freeKeyTestStatus) ui.freeKeyTestStatus.textContent = entries.length ? `✅ 已保存 ${entries.length} 个 ${meta.shortLabel} Key` : `已清空 ${meta.shortLabel} Keys`;
+      setStatus(entries.length ? `✅ 已保存 ${entries.length} 个 ${meta.name} API Key` : `已清空 ${meta.name} API Key`);
+    });
+  }
+  if (ui.testFreeKeysBtn) {
+    ui.testFreeKeysBtn.addEventListener('click', async () => {
+      if (!window.ElevenTtsProviders) return;
+      const p = state.freeKeyProvider || 'speechify';
+      const meta = getFreeProviderMeta(p);
+      const entries = window.ElevenTtsProviders.parseProviderKeyEntries(ui.freeKeysInput ? ui.freeKeysInput.value : getFreeKeys(p), p);
+      const parsed = entries.map(e => e.key);
+      if (!parsed.length) return showError(`请先粘贴至少 1 个 ${meta.name} API Key。`);
+      const aliasMap = new Map(getFreeKeyItems(p).map(item => [item.key, item.alias]));
+      state.freeKeyItemsByProvider[p] = entries.map((e, idx) => ({
+        alias: aliasMap.get(e.key) || e.alias || `${meta.shortLabel} ${idx + 1}`,
+        key: e.key
+      }));
+      persistFreeKeyItems(p, false);
+      ui.testFreeKeysBtn.disabled = true;
+      if (ui.freeKeyTestStatus) ui.freeKeyTestStatus.textContent = `⏳ 正在免扣费检测 ${parsed.length} 个 ${meta.shortLabel} Key...`;
+      try {
+        const res = await testFreeKeysForProvider(p, parsed);
+        for (const r of res) state.freeKeyStatusMap[`${p}:${r.key}`] = { valid: r.valid, message: r.message };
+        const okCount = res.filter(r => r.valid).length;
+        if (ui.freeKeyTestStatus) ui.freeKeyTestStatus.textContent = res.map(r => `${r.masked}: ${r.message}`).join('\n');
+        renderFreeKeyList();
+        if (okCount) loadFreeProviderVoices(p, true);
+        setStatus(`${meta.name} Key 检测完成：${okCount}/${res.length} 可用`, okCount ? undefined : 'error');
+      } catch (err) {
+        if (ui.freeKeyTestStatus) ui.freeKeyTestStatus.textContent = `❌ ${err.message}`;
+      } finally {
+        ui.testFreeKeysBtn.disabled = false;
+        updateStats();
+      }
+    });
+  }
+  if (ui.freeKeyModelSelect) {
+    ui.freeKeyModelSelect.addEventListener('change', () => {
+      const p = state.freeKeyProvider || 'speechify';
+      state.freeKeyModels[p] = ui.freeKeyModelSelect.value;
+      chrome.storage.local.set({ freekey_model_by_provider: state.freeKeyModels });
+    });
+  }
+  if (ui.freeKeyLocaleSelect) {
+    ui.freeKeyLocaleSelect.addEventListener('change', () => {
+      state.freeKeyLocale = ui.freeKeyLocaleSelect.value;
+      chrome.storage.local.set({ freekey_locale: state.freeKeyLocale });
+      if (state.ttsEngine === 'freekey') renderExternalEngineVoices();
+    });
+  }
+  if (ui.deepgramSpeed) {
+    ui.deepgramSpeed.addEventListener('input', () => {
+      state.deepgramSpeed = Math.max(0.7, Math.min(1.5, Number(ui.deepgramSpeed.value) || 1));
+      if (ui.valDeepgramSpeed) ui.valDeepgramSpeed.textContent = `${state.deepgramSpeed.toFixed(2)}x`;
+      chrome.storage.local.set({ deepgram_speed: state.deepgramSpeed });
+      updateStats();
     });
   }
   if (ui.toggleGeminiKeysBtn && ui.geminiKeyDrawer) {
@@ -3272,6 +3983,13 @@ document.addEventListener('DOMContentLoaded', () => {
         name: v.displayName.replace(/^[🌐🎭✨☁️]\s*/, ''),
         category: v.group === 'persona' ? 'persona' : 'premade',
         meta: v.group === 'free' ? '免Key' : v.group === 'persona' ? '人设' : v.group === 'cloud' ? 'Cloud' : '原生'
+      }));
+    } else if (state.ttsEngine === 'freekey') {
+      items = getActiveExternalVoiceItems().map(v => ({
+        id: v.id,
+        name: v.name,
+        category: 'premade',
+        meta: v.locale || getFreeProviderMeta(state.freeKeyProvider).shortLabel
       }));
     } else {
       items = getActiveExternalVoiceItems().map(v => ({
@@ -4137,7 +4855,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (ui.exportCsvBtn) {
     ui.exportCsvBtn.addEventListener('click', () => {
       const isGemini = state.activeKeyTab === 'gemini';
-      const source = isGemini ? state.geminiKeyItems : state.keys;
+      const isFreeKey = state.activeKeyTab === 'freekey';
+      const freeProv = state.activeFreeKeySubTab || state.freeKeyProvider || 'speechify';
+      const source = isGemini ? state.geminiKeyItems : isFreeKey ? getFreeKeyItems(freeProv) : state.keys;
       if (source.length === 0) return alert('无数据');
       let c = "\uFEFF备注名,API_Key\n";
       source.forEach(k => {
@@ -4146,7 +4866,12 @@ document.addEventListener('DOMContentLoaded', () => {
         c += a + ',' + key + '\n';
       });
       const b = new Blob([c], { type: 'text/csv;charset=utf-8;' });
-      chrome.downloads.download({ url: URL.createObjectURL(b), filename: isGemini ? `Gemini_Keys.csv` : `ElevenLabs_Keys.csv`, saveAs: true });
+      const filename = isGemini
+        ? 'Gemini_Keys.csv'
+        : isFreeKey
+          ? `${getFreeProviderMeta(freeProv).shortLabel}_Keys.csv`
+          : 'ElevenLabs_Keys.csv';
+      chrome.downloads.download({ url: URL.createObjectURL(b), filename, saveAs: true });
     });
   }
   
@@ -4242,6 +4967,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 批量导入 Key
   if (ui.importKeysBtn) ui.importKeysBtn.addEventListener('click', () => {
     if (state.activeKeyTab === 'gemini' && ui.geminiKeyFileInput) ui.geminiKeyFileInput.click();
+    else if (state.activeKeyTab === 'freekey' && ui.freeKeyFileInput) ui.freeKeyFileInput.click();
     else ui.keyFileInput.click();
   });
   if (ui.keyFileInput) ui.keyFileInput.addEventListener('change', async (e) => {
@@ -4352,6 +5078,13 @@ document.addEventListener('DOMContentLoaded', () => {
       updateStats();
       return;
     }
+    if (state.ttsEngine === 'freekey') {
+      const p = state.freeKeyProvider || 'speechify';
+      state.freeKeySelectedVoice[p] = e.target.value;
+      chrome.storage.local.set({ freekey_voice_by_provider: state.freeKeySelectedVoice });
+      updateStats();
+      return;
+    }
     preferredVoice = e.target.value;
     const family = state.voiceFamilies.get(e.target.value);
     chrome.storage.local.set({ xi_voice_family: family ? family.id : '', xi_voice: family ? [...family.voiceIds][0] : e.target.value });
@@ -4376,6 +5109,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (ui.refresh) ui.refresh.addEventListener('click', () => {
     if (state.ttsEngine === 'edge') return loadEdgeVoices(true);
     if (state.ttsEngine === 'gemini') { renderExternalEngineVoices(); setStatus('✅ 已刷新 Gemini 音色目录'); return; }
+    if (state.ttsEngine === 'freekey') { loadFreeProviderVoices(state.freeKeyProvider, true); return; }
     scanVoiceLibraries(true);
   });
 
@@ -4390,6 +5124,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (state.ttsEngine === 'edge') {
       return JSON.stringify({ engine: 'edge', text: firstSentence, voice, rate: state.edgeRate, pitch: state.edgePitch });
+    }
+    if (state.ttsEngine === 'freekey') {
+      const p = state.freeKeyProvider || 'speechify';
+      return JSON.stringify({ engine: 'freekey', provider: p, text: firstSentence, voice, model: state.freeKeyModels[p] || '', speed: p === 'deepgram' ? state.deepgramSpeed : 1 });
     }
     const model = ui.model.value;
     return JSON.stringify({
@@ -4473,16 +5211,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const firstSentence = ElevenApiPool.extractFirstSentence(rawText);
     if (!firstSentence) return showError('请先输入文案后再试听第一句。');
 
-    if (state.ttsEngine === 'gemini' || state.ttsEngine === 'edge') {
+    if (state.ttsEngine === 'gemini' || state.ttsEngine === 'edge' || state.ttsEngine === 'freekey') {
       const TtsProviders = window.ElevenTtsProviders;
       if (!TtsProviders) return showError('扩展音频引擎模块未加载，请刷新插件重试。');
       if (state.ttsEngine === 'gemini') syncUnsavedGeminiKeysFromSidebar();
+      if (state.ttsEngine === 'freekey') syncUnsavedFreeKeysFromSidebar();
       const voice = selectedVoiceId();
       if (!voice) return showError('请先选择一个声音。');
       const isKeylessGoogle = state.ttsEngine === 'gemini' && TtsProviders.isKeylessGoogleVoice(voice);
       if (state.ttsEngine === 'gemini' && !isKeylessGoogle && !state.geminiKeys.length) {
         if (ui.geminiKeyDrawer) ui.geminiKeyDrawer.classList.remove('hidden');
         return showError('当前选中的 Gemini 拟真音色需要免费 Gemini API Key；若不想填 Key，可改选「🌐 免Key直连」音色直接试听！');
+      }
+      const freeProv = state.ttsEngine === 'freekey' ? detectFreeProviderFromVoiceId(voice) : '';
+      if (state.ttsEngine === 'freekey' && !getFreeKeys(freeProv).length) {
+        if (ui.freeKeyDrawer) ui.freeKeyDrawer.classList.remove('hidden');
+        const meta = getFreeProviderMeta(freeProv);
+        return showError(`请先填入至少 1 个免费的 ${meta.name} API Key 后再试听。`);
       }
       const signature = buildPreviewSignature(firstSentence);
       if (card.previewCache && card.previewCache.key === signature && card.previewCache.blob) {
@@ -4494,7 +5239,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (btn) { btn.disabled = true; btn.textContent = '⏳ 合成中'; }
       updateStats();
       try {
-        setStatus(`🎧 正在合成首句试听 (${state.ttsEngine === 'gemini' ? (isKeylessGoogle ? 'Google 免费免Key' : 'Gemini') : '微软 Edge'})：${firstSentence}`);
+        const previewTag = state.ttsEngine === 'gemini'
+          ? (isKeylessGoogle ? 'Google 免费免Key' : 'Gemini')
+          : state.ttsEngine === 'freekey'
+            ? getFreeProviderMeta(freeProv).name
+            : '微软 Edge';
+        setStatus(`🎧 正在合成首句试听 (${previewTag})：${firstSentence}`);
         const res = state.ttsEngine === 'gemini'
           ? await TtsProviders.synthesizeGemini({
             text: firstSentence,
@@ -4504,13 +5254,19 @@ document.addEventListener('DOMContentLoaded', () => {
             style: state.geminiStyle,
             customPrompt: state.geminiCustomPrompt
           })
-          : await TtsProviders.synthesizeEdge({
-            text: firstSentence,
-            voiceId: voice,
-            rate: state.edgeRate,
-            pitch: state.edgePitch
-          });
-        const label = state.ttsEngine === 'gemini' ? (isKeylessGoogle ? 'Google 免费语音' : 'Gemini TTS') : '微软 Edge';
+          : state.ttsEngine === 'freekey'
+            ? await synthesizeWithFreeKeyProvider({ text: firstSentence, voiceId: voice, provider: freeProv })
+            : await TtsProviders.synthesizeEdge({
+              text: firstSentence,
+              voiceId: voice,
+              rate: state.edgeRate,
+              pitch: state.edgePitch
+            });
+        const label = state.ttsEngine === 'gemini'
+          ? (isKeylessGoogle ? 'Google 免费语音' : 'Gemini TTS')
+          : state.ttsEngine === 'freekey'
+            ? getFreeProviderMeta(freeProv).name
+            : '微软 Edge';
         card.previewCache = { key: signature, blob: res.blob, account: label };
         await playPreviewBlob(card, res.blob, firstSentence, label, false);
       } catch (err) {
@@ -4758,7 +5514,9 @@ document.addEventListener('DOMContentLoaded', () => {
         ? true
         : state.ttsEngine === 'gemini'
           ? state.geminiKeys.length > 0
-          : getPoolKeys().length > 0;
+          : state.ttsEngine === 'freekey'
+            ? getFreeKeys(state.freeKeyProvider).length > 0
+            : getPoolKeys().length > 0;
       previewBtn.disabled = state.batchRunning || state.keyMaintenance || previewRunning || !firstSentence || !hasPreviewCreds;
       previewBtn.title = firstSentence
         ? `试听第一句：${firstSentence}${isCached ? '\n（已缓存，点击直接免扣费播放）' : ''}`
@@ -4994,12 +5752,16 @@ document.addEventListener('DOMContentLoaded', () => {
         ? (multiTargets.length > 0 && multiTargets.every(t => Boolean(window.ElevenTtsProviders?.isKeylessGoogleVoice?.(t.id))))
         : Boolean(window.ElevenTtsProviders?.isKeylessGoogleVoice?.(selectedVoiceId()))
     );
+    const freeProvMeta = state.ttsEngine === 'freekey' ? getFreeProviderMeta(state.freeKeyProvider) : null;
+    const freeProvKeysCount = state.ttsEngine === 'freekey' ? getFreeKeys(state.freeKeyProvider).length : 0;
     if (state.ttsEngine === 'gemini') {
       ui.remainChars.textContent = isKeylessGemini
         ? (state.geminiKeys.length > 0 ? `🌐 Google 免Key直连 · ${state.geminiKeys.length} 个 Gemini Key` : '🌐 Google 免费语音 · 免 Key 直连')
         : `✨ Gemini Key 池: ${state.geminiKeys.length} 个`;
     } else if (state.ttsEngine === 'edge') {
       ui.remainChars.textContent = '🌐 微软 Edge · 免费免 Key';
+    } else if (state.ttsEngine === 'freekey') {
+      ui.remainChars.textContent = `🆓 ${freeProvMeta.name} Key 池: ${freeProvKeysCount} 个`;
     } else if (summary) {
       ui.remainChars.textContent = `综合额度: ${ui.quotaDisplay.textContent} credits`;
     }
@@ -5007,12 +5769,16 @@ document.addEventListener('DOMContentLoaded', () => {
       ? true
       : state.ttsEngine === 'gemini'
         ? state.geminiKeys.length > 0
-        : getPoolKeys().length > 0;
+        : state.ttsEngine === 'freekey'
+          ? freeProvKeysCount > 0
+          : getPoolKeys().length > 0;
     const singleBtnText = state.ttsEngine === 'gemini'
       ? (isKeylessGemini ? '🌐 Google 免费批量生成' : (state.geminiKeys.length > 0 ? '✨ Gemini 批量生成' : '请填免费 Gemini Key 或选🌐免Key音色'))
       : state.ttsEngine === 'edge'
         ? '🌐 微软语音批量生成'
-        : '开始自动生成';
+        : state.ttsEngine === 'freekey'
+          ? (freeProvKeysCount > 0 ? `🆓 ${freeProvMeta.shortLabel} 批量生成` : `请先填免费 ${freeProvMeta.shortLabel} Key`)
+          : '开始自动生成';
     ui.genBtn.disabled = state.batchRunning || state.keyMaintenance || previewRunning || !ready || !hasEngineCredentials || (state.multiVoiceEnabled && !multiTargets.length);
     ui.genBtn.textContent = state.batchRunning
       ? '自动生成中...'
@@ -6786,9 +7552,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 🔄 GitHub 自动检查更新与提示下载
   const GITHUB_REPO = 'golsaysea/ElevenLabs-Batch-TTS-Pro';
-  const CURRENT_EXT_VERSION = '8.2.4';
+  const CURRENT_EXT_VERSION = '8.3.0';
   const REMOTE_MANIFEST_PATH = 'packages/elevenlabs-batch-pro/manifest.json';
-  const DEFAULT_ZIP_NAME = 'elevenlabs-batch-pro-v8.2.4.zip';
+  const DEFAULT_ZIP_NAME = 'elevenlabs-batch-pro-v8.3.0.zip';
   const checkUpdateBtn = document.getElementById('checkUpdateBtn');
   const githubUpdateBanner = document.getElementById('githubUpdateBanner');
   const githubUpdateText = document.getElementById('githubUpdateText');
